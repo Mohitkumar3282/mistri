@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, LayoutGrid, ClipboardList, User, Flame } from 'lucide-react';
+import { Home, LayoutGrid, ClipboardList, User, Flame, Wrench } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
 export const MobileBottomNav = () => {
@@ -9,6 +9,7 @@ export const MobileBottomNav = () => {
 
   const isHomeActive = currentView === 'home';
   const isCategoriesActive = currentView === 'categories' || currentView === 'category-products' || currentView === 'product-details';
+  const isServicesActive = currentView === 'services';
   const isOrdersActive = currentView === 'orders' || currentView === 'order-details' || currentView === 'order-tracking' || currentView === 'order-confirmation';
   const isAccountActive = currentView === 'profile' || currentView === 'wallet' || currentView === 'referrals' || currentView === 'addresses' || currentView === 'notifications' || currentView === 'login' || currentView === 'signup' || currentView === 'forgot-password';
 
@@ -52,8 +53,8 @@ export const MobileBottomNav = () => {
           transition: 'var(--transition)',
         }}
       >
-        <Home size={21} fill={isHomeActive ? '#FFE8DE' : 'none'} strokeWidth={isHomeActive ? 2.5 : 2} />
-        <span style={{ fontSize: '0.68rem', fontWeight: isHomeActive ? '800' : '600' }}>
+        <Home size={19} fill={isHomeActive ? '#FFE8DE' : 'none'} strokeWidth={isHomeActive ? 2.5 : 2} />
+        <span style={{ fontSize: '0.6rem', fontWeight: isHomeActive ? '800' : '600', whiteSpace: 'nowrap' }}>
           Home
         </span>
       </button>
@@ -76,13 +77,37 @@ export const MobileBottomNav = () => {
           transition: 'var(--transition)',
         }}
       >
-        <LayoutGrid size={21} strokeWidth={isCategoriesActive ? 2.5 : 2} />
-        <span style={{ fontSize: '0.68rem', fontWeight: isCategoriesActive ? '800' : '600' }}>
+        <LayoutGrid size={19} strokeWidth={isCategoriesActive ? 2.5 : 2} />
+        <span style={{ fontSize: '0.6rem', fontWeight: isCategoriesActive ? '800' : '600', whiteSpace: 'nowrap' }}>
           Categories
         </span>
       </button>
 
-      {/* 3. Orders Tab */}
+      {/* 3. Services Tab */}
+      <button
+        onClick={() => navigateTo('services')}
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '2px',
+          background: 'none',
+          border: 'none',
+          color: isServicesActive ? 'var(--primary-orange)' : 'var(--text-secondary)',
+          cursor: 'pointer',
+          padding: '4px 0',
+          transition: 'var(--transition)',
+        }}
+      >
+        <Wrench size={19} strokeWidth={isServicesActive ? 2.5 : 2} />
+        <span style={{ fontSize: '0.6rem', fontWeight: isServicesActive ? '800' : '600', whiteSpace: 'nowrap' }}>
+          Services
+        </span>
+      </button>
+
+      {/* 4. Orders Tab */}
       <button
         onClick={() => (user ? navigateTo('orders') : openLoginModal('login', () => navigateTo('orders')))}
         style={{
@@ -102,7 +127,7 @@ export const MobileBottomNav = () => {
         }}
       >
         <div style={{ position: 'relative' }}>
-          <ClipboardList size={21} strokeWidth={isOrdersActive ? 2.5 : 2} />
+          <ClipboardList size={19} strokeWidth={isOrdersActive ? 2.5 : 2} />
           {activeOrdersCount > 0 && (
             <span
               style={{
@@ -126,12 +151,12 @@ export const MobileBottomNav = () => {
             </span>
           )}
         </div>
-        <span style={{ fontSize: '0.68rem', fontWeight: isOrdersActive ? '800' : '600' }}>
+        <span style={{ fontSize: '0.6rem', fontWeight: isOrdersActive ? '800' : '600', whiteSpace: 'nowrap' }}>
           Orders
         </span>
       </button>
 
-      {/* 4. Account Tab */}
+      {/* 5. Account Tab */}
       <button
         onClick={() => (user ? navigateTo('profile') : openLoginModal('login'))}
         style={{
@@ -149,13 +174,13 @@ export const MobileBottomNav = () => {
           transition: 'var(--transition)',
         }}
       >
-        <User size={21} strokeWidth={isAccountActive ? 2.5 : 2} />
-        <span style={{ fontSize: '0.68rem', fontWeight: isAccountActive ? '800' : '600' }}>
+        <User size={19} strokeWidth={isAccountActive ? 2.5 : 2} />
+        <span style={{ fontSize: '0.6rem', fontWeight: isAccountActive ? '800' : '600', whiteSpace: 'nowrap' }}>
           Account
         </span>
       </button>
 
-      {/* 5. QUOTATION / WHATSAPP REQUIREMENT */}
+      {/* 6. QUOTATION / WHATSAPP REQUIREMENT */}
       <div style={{ padding: '0 4px' }}>
         <button
           type="button"
@@ -165,7 +190,7 @@ export const MobileBottomNav = () => {
             color: '#FFFFFF',
             border: 'none',
             borderRadius: '9px',
-            padding: '6px 8px',
+            padding: '5px 6px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -173,7 +198,7 @@ export const MobileBottomNav = () => {
             cursor: 'pointer',
             boxShadow: '0 2px 10px rgba(5, 150, 105, 0.35)',
             lineHeight: '1.15',
-            minWidth: '66px',
+            minWidth: '54px',
             transition: 'transform 0.15s ease',
           }}
           onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.03)')}

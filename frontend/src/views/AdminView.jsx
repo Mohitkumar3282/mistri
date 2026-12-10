@@ -438,6 +438,86 @@ export default function AdminView() {
     }
   }
 
+  // Service Management State & Handlers
+  const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
+  const [editingService, setEditingService] = useState(null);
+  const [isServiceImageUploading, setIsServiceImageUploading] = useState(false);
+  const emptyServiceForm = { title: '', category: '', description: '', basePrice: '', durationDays: '', image: '' };
+  const [serviceFormData, setServiceFormData] = useState(emptyServiceForm);
+
+  function handleOpenAddServiceModal() {
+    setEditingService(null);
+    setServiceFormData(emptyServiceForm);
+    setIsServiceModalOpen(true);
+  }
+
+  function handleOpenEditServiceModal(s) {
+    setEditingService(s);
+    setServiceFormData({
+      title: s.title || '',
+      category: s.category || '',
+      description: s.description || '',
+      basePrice: s.basePrice ?? '',
+      durationDays: s.durationDays ?? '',
+      image: s.image || '',
+    });
+    setIsServiceModalOpen(true);
+  }
+
+  async function handleServiceImageUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    setIsServiceImageUploading(true);
+    try {
+      addToast('Uploading image...', 'info');
+      const res = await uploadBannerToCloud(file);
+      const imageUrl = typeof res === 'string' ? res : (res?.url || res?.data?.url || '');
+      if (imageUrl) {
+        setServiceFormData((prev) => ({ ...prev, image: imageUrl }));
+        addToast('Image uploaded successfully!', 'success');
+      } else {
+        throw new Error('Could not get image URL');
+      }
+    } catch (err) {
+      console.warn('Cloud upload fallback to local FileReader:', err);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (reader.result) {
+          setServiceFormData((prev) => ({ ...prev, image: reader.result }));
+          addToast('Image attached', 'success');
+        }
+      };
+      reader.readAsDataURL(file);
+    } finally {
+      setIsServiceImageUploading(false);
+    }
+  }
+
+  function handleSaveService(e) {
+    e.preventDefault();
+    if (!serviceFormData.title.trim()) {
+      addToast('Please enter a service title', 'warning');
+      return;
+    }
+    const payload = {
+      ...serviceFormData,
+      basePrice: Number(serviceFormData.basePrice) || 0,
+      durationDays: Number(serviceFormData.durationDays) || 0,
+    };
+    if (editingService) updateService(editingService.id, payload);
+    else addService(payload);
+    setIsServiceModalOpen(false);
+  }
+
+  function handleDeleteServiceConfirm(service) {
+    if (window.confirm(`Delete the service "${service.title}"? This cannot be undone.`)) {
+      deleteService(service.id);
+    }
+  }
+
+  // Bookings Management: free-text technician name per row, assigned on demand
+  const [bookingAssignDrafts, setBookingAssignDrafts] = useState({});
+
   // Coupon Management State & Handlers
   const [couponSearchQuery, setCouponSearchQuery] = useState('');
   const [couponStatusFilter, setCouponStatusFilter] = useState('all'); // 'all' | 'active' | 'disabled' | 'expired'
@@ -11174,9 +11254,10 @@ export default function AdminView() {
                 <th style={{ padding: '0.75rem 1rem' }}>Booking ID</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Customer</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Service</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Assigned Mistri</th>
+                <th style={{ padding: '0.75rem 1rem' }}>Assign Technician</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Time Slot</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Status</th>
+                <th style={{ padding: '0.75rem 1rem' }}></th>
               </tr>
             </thead>
             <tbody>
@@ -11185,12 +11266,58 @@ export default function AdminView() {
                   <td style={{ padding: '0.75rem 1rem', fontWeight: 800, color: theme.primaryBlue }}>{b.id}</td>
                   <td style={{ padding: '0.75rem 1rem' }}>{b.customerName}</td>
                   <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{b.serviceTitle}</td>
-                  <td style={{ padding: '0.75rem 1rem' }}>{b.mistriName || 'Unassigned'}</td>
+                  <td style={{ padding: '0.75rem 1rem' }}>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      <input
+                        type="text"
+                        placeholder={b.mistriName || 'Technician name'}
+                        value={bookingAssignDrafts[b.id] ?? ''}
+                        onChange={(e) => setBookingAssignDrafts({ ...bookingAssignDrafts, [b.id]: e.target.value })}
+                        style={{ ...adminInput, padding: '0.35rem 0.6rem', fontSize: '0.78rem', width: '130px' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const name = (bookingAssignDrafts[b.id] || '').trim();
+                          if (!name) {
+                            addToast('Enter a technician name first', 'warning');
+                            return;
+                          }
+                          assignMistriToBooking(b.id, null, name);
+                          setBookingAssignDrafts({ ...bookingAssignDrafts, [b.id]: '' });
+                        }}
+                        style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: 'none', backgroundColor: theme.primaryBlue, color: '#FFFFFF', fontWeight: 700, fontSize: '0.72rem', cursor: 'pointer' }}
+                      >
+                        Assign
+                      </button>
+                    </div>
+                    {b.mistriName && (
+                      <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '4px' }}>Currently: {b.mistriName}</div>
+                    )}
+                  </td>
                   <td style={{ padding: '0.75rem 1rem' }}>{b.date} ({b.timeSlot})</td>
                   <td style={{ padding: '0.75rem 1rem' }}>
-                    <span style={{ padding: '2px 8px', borderRadius: '10px', backgroundColor: '#EFF6FF', color: theme.primaryBlue, fontWeight: 700, fontSize: '0.72rem' }}>
-                      {b.status}
-                    </span>
+                    <select
+                      value={b.status}
+                      onChange={(e) => updateBookingStatus(b.id, e.target.value)}
+                      style={{ padding: '0.35rem 0.5rem', borderRadius: '8px', border: `1px solid ${theme.cardBorder}`, fontWeight: 700, fontSize: '0.72rem', color: theme.primaryBlue, backgroundColor: '#EFF6FF', cursor: 'pointer' }}
+                    >
+                      {['Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'].map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td style={{ padding: '0.75rem 1rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`Delete booking ${b.id}? This cannot be undone.`)) deleteBooking(b.id);
+                      }}
+                      title="Delete booking"
+                      style={{ background: '#FEF2F2', border: 'none', borderRadius: '6px', padding: '6px', color: '#DC2626', cursor: 'pointer', display: 'flex' }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -11204,16 +11331,309 @@ export default function AdminView() {
   function renderServicesView() {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: theme.textDark }}>Services Catalogue</h1>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-          {services.map((s) => (
-            <div key={s.id} style={{ backgroundColor: '#FFFFFF', borderRadius: '14px', border: `1px solid ${theme.cardBorder}`, padding: '1.25rem' }}>
-              <img src={s.image} alt={s.title} style={{ width: '100%', height: '120px', borderRadius: '10px', objectFit: 'cover', marginBottom: '0.75rem' }} />
-              <div style={{ fontWeight: 800, color: theme.textDark, fontSize: '0.9rem' }}>{s.title}</div>
-              <div style={{ fontSize: '0.75rem', color: '#10B981', fontWeight: 800, marginTop: '4px' }}>Base Rate: ₹{s.basePrice} ({s.durationHours} hrs)</div>
-            </div>
-          ))}
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: theme.textDark, margin: '0 0 4px 0' }}>Services Catalogue</h1>
+            <p style={{ fontSize: '0.85rem', color: theme.textMuted, margin: 0 }}>
+              Create technician services (e.g. Plumber, Electrician) with a price - customers see these in the app's Services section.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleOpenAddServiceModal}
+            style={{
+              backgroundColor: '#15803D',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '10px',
+              padding: '0.65rem 1.25rem',
+              fontWeight: 800,
+              fontSize: '0.88rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(21, 128, 61, 0.25)',
+            }}
+          >
+            <Plus size={18} />
+            <span>Create New Service</span>
+          </button>
         </div>
+
+        {services.length === 0 ? (
+          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: `1px solid ${theme.cardBorder}`, padding: '2rem', textAlign: 'center', color: theme.textMuted }}>
+            No services yet. Click "Create New Service" to add your first one.
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+            {services.map((s) => (
+              <div key={s.id} style={{ backgroundColor: '#FFFFFF', borderRadius: '14px', border: `1px solid ${theme.cardBorder}`, padding: '1.25rem' }}>
+                {s.image && (
+                  <img src={s.image} alt={s.title} style={{ width: '100%', height: '120px', borderRadius: '10px', objectFit: 'cover', marginBottom: '0.75rem' }} />
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                  <div>
+                    <div style={{ fontWeight: 800, color: theme.textDark, fontSize: '0.9rem' }}>{s.title}</div>
+                    {s.category && <div style={{ fontSize: '0.72rem', color: theme.textMuted, marginTop: '2px' }}>{s.category}</div>}
+                  </div>
+                  <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditServiceModal(s)}
+                      title="Edit service"
+                      style={{ background: '#EFF6FF', border: 'none', borderRadius: '6px', padding: '6px', color: theme.primaryBlue, cursor: 'pointer', display: 'flex' }}
+                    >
+                      <Edit2 size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteServiceConfirm(s)}
+                      title="Delete service"
+                      style={{ background: '#FEF2F2', border: 'none', borderRadius: '6px', padding: '6px', color: '#DC2626', cursor: 'pointer', display: 'flex' }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+                <div style={{ fontSize: '0.75rem', color: '#10B981', fontWeight: 800, marginTop: '8px' }}>Base Rate: ₹{s.basePrice} ({s.durationDays} days)</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Create / Edit Service Modal */}
+        {isServiceModalOpen && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(15, 23, 42, 0.65)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 9999,
+              padding: '16px',
+            }}
+            onClick={() => setIsServiceModalOpen(false)}
+          >
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: '16px',
+                width: '100%',
+                maxWidth: '520px',
+                maxHeight: '90vh',
+                overflowY: 'auto',
+                padding: '24px',
+                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', paddingBottom: '12px', borderBottom: '1px solid #E2E8F0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#15803D' }}>
+                    <Wrench size={18} />
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
+                      {editingService ? `Edit Service: ${editingService.title}` : 'Create New Service'}
+                    </h3>
+                    <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                      Customers will see this with its price in the app's Services section
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsServiceModalOpen(false)}
+                  style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer' }}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveService} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <label style={adminFieldLabel}>
+                  Service Title *
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Plumber Visit"
+                    value={serviceFormData.title}
+                    onChange={(e) => setServiceFormData({ ...serviceFormData, title: e.target.value })}
+                    style={adminInput}
+                  />
+                </label>
+
+                <label style={adminFieldLabel}>
+                  Category
+                  <input
+                    type="text"
+                    placeholder="e.g. Plumbing, Electrical, Carpentry"
+                    value={serviceFormData.category}
+                    onChange={(e) => setServiceFormData({ ...serviceFormData, category: e.target.value })}
+                    style={adminInput}
+                  />
+                </label>
+
+                <label style={adminFieldLabel}>
+                  Description
+                  <textarea
+                    rows={3}
+                    placeholder="What's included in this service?"
+                    value={serviceFormData.description}
+                    onChange={(e) => setServiceFormData({ ...serviceFormData, description: e.target.value })}
+                    style={{ ...adminInput, resize: 'vertical', fontFamily: 'inherit' }}
+                  />
+                </label>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <label style={adminFieldLabel}>
+                    Base Price (₹) *
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      placeholder="499"
+                      value={serviceFormData.basePrice}
+                      onChange={(e) => setServiceFormData({ ...serviceFormData, basePrice: e.target.value })}
+                      style={adminInput}
+                    />
+                  </label>
+                  <label style={adminFieldLabel}>
+                    Duration (days)
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="1"
+                      value={serviceFormData.durationDays}
+                      onChange={(e) => setServiceFormData({ ...serviceFormData, durationDays: e.target.value })}
+                      style={adminInput}
+                    />
+                  </label>
+                </div>
+
+                <label style={adminFieldLabel}>
+                  Service Image
+                  {serviceFormData.image ? (
+                    <div style={{ position: 'relative', borderRadius: '10px', overflow: 'hidden', border: '1px solid #CBD5E1' }}>
+                      <img
+                        src={typeof serviceFormData.image === 'object' ? serviceFormData.image?.url : serviceFormData.image}
+                        alt="Service Preview"
+                        style={{ width: '100%', height: '140px', objectFit: 'cover', display: 'block' }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: '8px',
+                          right: '8px',
+                          display: 'flex',
+                          gap: '6px',
+                          backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                          backdropFilter: 'blur(4px)',
+                          padding: '4px 8px',
+                          borderRadius: '8px',
+                        }}
+                      >
+                        <label
+                          style={{
+                            color: '#FFFFFF',
+                            fontSize: '0.75rem',
+                            fontWeight: '700',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                        >
+                          <UploadCloud size={14} />
+                          <span>Change</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleServiceImageUpload}
+                            style={{ display: 'none' }}
+                            disabled={isServiceImageUploading}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setServiceFormData((prev) => ({ ...prev, image: '' }))}
+                          style={{ background: 'none', border: 'none', color: '#F87171', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        >
+                          <Trash2 size={14} />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <label
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '1.5rem 1rem',
+                        borderRadius: '10px',
+                        border: '2px dashed #CBD5E1',
+                        backgroundColor: '#F8FAFC',
+                        cursor: 'pointer',
+                        textAlign: 'center',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: '40px',
+                          height: '40px',
+                          borderRadius: '50%',
+                          backgroundColor: '#DCFCE7',
+                          color: '#15803D',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginBottom: '6px',
+                        }}
+                      >
+                        <UploadCloud size={20} />
+                      </div>
+                      <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#0F172A' }}>
+                        {isServiceImageUploading ? 'Uploading Image...' : 'Click to Upload Image'}
+                      </span>
+                      <span style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '3px' }}>
+                        PNG, JPG, WEBP - from your device
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleServiceImageUpload}
+                        style={{ display: 'none' }}
+                        disabled={isServiceImageUploading}
+                      />
+                    </label>
+                  )}
+                </label>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setIsServiceModalOpen(false)}
+                    style={{ padding: '0.6rem 1.1rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#334155', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    style={{ padding: '0.6rem 1.3rem', borderRadius: '8px', border: 'none', background: '#15803D', color: '#FFFFFF', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    {editingService ? 'Save Changes' : 'Create Service'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

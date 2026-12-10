@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { User, Phone, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { User, Phone, Mail, Lock, Eye, EyeOff, ArrowRight, Gift } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import AuthLayout from '../components/AuthLayout';
 
@@ -27,8 +27,9 @@ export const SignupView = () => {
     email: '',
     password: '',
     confirmPassword: '',
-    // Not shown as a field anymore (per the current design), but a referral link
-    // like ?ref=CODE still gets picked up and credited automatically.
+    // Pre-filled from a shared web link like ?ref=CODE when present; the field
+    // below also lets anyone who was only given the code (e.g. via the Play
+    // Store share message) type it in by hand.
     referralCode: new URLSearchParams(window.location.search).get('ref') || '',
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -147,6 +148,25 @@ export const SignupView = () => {
               </button>
             </div>
             {fieldErrors.confirmPassword && <div className="auth-error-text">{fieldErrors.confirmPassword}</div>}
+          </div>
+
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <label className="auth-label" htmlFor="signup-referral" style={{ marginBottom: 0 }}>Referral Code</label>
+              <span style={{ fontSize: '0.66rem', fontWeight: 800, color: 'var(--auth-text-secondary)', backgroundColor: '#EEF2F8', padding: '2px 8px', borderRadius: '9999px' }}>Optional</span>
+            </div>
+            <div className="auth-input-wrap">
+              <Gift size={17} className="auth-input-icon" />
+              <input
+                id="signup-referral"
+                type="text"
+                placeholder="Have a referral code? Enter it here"
+                className="auth-input"
+                style={{ textTransform: 'uppercase' }}
+                value={formData.referralCode}
+                onChange={(e) => setField('referralCode', e.target.value)}
+              />
+            </div>
           </div>
 
           <button type="submit" className="auth-btn-primary" disabled={loading}>

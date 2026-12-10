@@ -27,7 +27,10 @@ export const SYNC_COLLECTIONS = [
   { name: 'categorySections', path: '/category-sections', key: 'id', read: 'public', write: 'admin', critical: true },
   { name: 'banners', path: '/banners', key: 'id', read: 'public', write: 'admin', critical: true },
   { name: 'services', path: '/services', key: 'id', read: 'public', write: 'admin' },
-  { name: 'mistris', path: '/mistris', key: 'id', read: 'public', write: 'admin' },
+  // Only the Admin panel's Mistri tab reads this - no live customer-facing page does - so
+  // it should not be downloaded by every anonymous visitor, and adminPanelOnly keeps it from
+  // firing even for a signed-in admin just browsing the storefront instead of /admin.
+  { name: 'mistris', path: '/mistris', key: 'id', read: 'admin', write: 'admin', adminPanelOnly: true },
   { name: 'faqs', path: '/faqs', key: 'category', read: 'public', write: 'admin' },
   { name: 'coupons', path: '/coupons', key: 'code', read: 'public', write: 'admin' },
   {
@@ -44,9 +47,11 @@ export const SYNC_COLLECTIONS = [
   { name: 'orders', path: '/orders', key: 'id', read: 'owner', write: 'owner', poll: true },
   { name: 'bookings', path: '/bookings', key: 'id', read: 'owner', write: 'owner', poll: true },
   { name: 'quotations', path: '/quotations', key: 'id', read: 'owner', write: 'owner', poll: true },
-  { name: 'supportMessages', path: '/support-messages', key: 'id', read: 'admin', write: 'public', poll: true },
+  { name: 'supportMessages', path: '/support-messages', key: 'id', read: 'admin', write: 'public', poll: true, adminPanelOnly: true },
+  // Not adminPanelOnly: this is what lets a new-order alert reach the admin even while
+  // they're browsing the storefront instead of /admin, which is the whole point of it.
   { name: 'adminNotifications', path: '/admin/notifications', key: 'id', read: 'admin', write: 'admin', poll: true },
-  { name: 'usersList', path: '/admin/users', key: 'id', read: 'admin', write: 'admin', poll: true },
+  { name: 'usersList', path: '/admin/users', key: 'id', read: 'admin', write: 'admin', poll: true, adminPanelOnly: true },
 ];
 
 const PUSH_DELAY_MS = 400;
@@ -82,10 +87,17 @@ const toSnapshot = (cfg, items) => {
   return map;
 };
 
-const canRead = (cfg, session) =>
-  cfg.read === 'public' ||
-  (cfg.read === 'owner' && (session.isAdmin || session.isUser)) ||
-  (cfg.read === 'admin' && session.isAdmin);
+const canRead = (cfg, session) => {
+  // Admin-dashboard-only data (the Mistri/Users/Support tabs): only fetch it once the
+  // admin is actually looking at /admin, not just because they're signed in as admin
+  // while browsing the storefront like anyone else.
+  if (cfg.adminPanelOnly && !session.isAdminPanelActive) return false;
+  return (
+    cfg.read === 'public' ||
+    (cfg.read === 'owner' && (session.isAdmin || session.isUser)) ||
+    (cfg.read === 'admin' && session.isAdmin)
+  );
+};
 
 /**
  * @param {object}   params.collections  { [name]: [state, setState] } for every SYNC_COLLECTIONS entry
@@ -404,6 +416,14 @@ export const useServerSync = ({ collections, settings, account, session, onError
     }, DEFERRED_LOAD_DELAY_MS);
     return () => clearTimeout(deferredTimer);
   }, [session.userKey, session.isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The admin-dashboard-only collections (see adminPanelOnly above) were skipped at
+  // startup if the admin wasn't on /admin yet. Load them fresh the moment they open it,
+  // and again each time they come back to it.
+  useEffect(() => {
+    if (!session.isAdminPanelActive) return;
+    SYNC_COLLECTIONS.filter((cfg) => cfg.adminPanelOnly).forEach((cfg) => loadCollection(cfg, { initial: true }));
+  }, [session.isAdminPanelActive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Administrators see new orders, messages and notifications without reloading.
   useEffect(() => {

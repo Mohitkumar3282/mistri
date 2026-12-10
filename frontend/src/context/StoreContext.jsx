@@ -631,6 +631,7 @@ export const StoreProvider = ({ children }) => {
     session: {
       isAdmin: !!adminUser && hasToken('mistri_admin_token'),
       isUser: !!user && hasToken('mistri_token'),
+      isAdminPanelActive: currentView === 'admin',
       userKey: user?.id || user?.email || '',
     },
     onError: (message) => addToast(message, 'error', 6000),

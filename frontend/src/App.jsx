@@ -21,6 +21,7 @@ import HomeView from './views/HomeView';
 import LoginView from './views/LoginView';
 
 const CategoriesView = React.lazy(() => import('./views/CategoriesView'));
+const ServicesView = React.lazy(() => import('./views/ServicesView'));
 const ProductListingView = React.lazy(() => import('./views/ProductListingView'));
 const SearchResultsView = React.lazy(() => import('./views/SearchResultsView'));
 const ProductDetailsView = React.lazy(() => import('./views/ProductDetailsView'));
@@ -141,6 +142,8 @@ function MainAppLayout() {
         return <HomeView />;
       case 'categories':
         return <CategoriesView />;
+      case 'services':
+        return <ServicesView />;
       case 'category-products':
         return <ProductListingView />;
       case 'search':

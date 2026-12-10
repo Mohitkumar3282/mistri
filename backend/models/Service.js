@@ -9,7 +9,7 @@ const Service = createAppModel('Service', {
     category: Mixed,
     description: Mixed,
     basePrice: Mixed,
-    durationHours: Mixed,
+    durationDays: Mixed,
     icon: Mixed,
     image: Mixed,
     features: [Mixed],

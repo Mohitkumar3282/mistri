@@ -23,6 +23,7 @@ import {
   ShoppingCart,
   Tag,
   Copy,
+  Wrench,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
@@ -647,6 +648,74 @@ export const HomeView = () => {
                 <div style={{ width: isMobile ? '16px' : '20px', height: '2px', backgroundColor: '#334155', borderRadius: '1px' }} />
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4b. BANNER: BOOK A MISTRI (Services entry point) */}
+      <section style={{ padding: '0 0 0.85rem 0' }}>
+        <div className="container">
+          <div
+            onClick={() => navigateTo('services')}
+            style={{
+              background: 'linear-gradient(135deg, #15803D 0%, #16A34A 55%, #4ADE80 100%)',
+              borderRadius: 'var(--radius-lg)',
+              padding: isMobile ? '0.85rem 1rem' : '1.1rem 1.5rem',
+              color: '#FFFFFF',
+              boxShadow: 'var(--shadow-sm)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '1rem',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.75rem' : '1rem', minWidth: 0 }}>
+              <div
+                style={{
+                  width: isMobile ? '40px' : '48px',
+                  height: isMobile ? '40px' : '48px',
+                  borderRadius: '12px',
+                  backgroundColor: 'rgba(255,255,255,0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Wrench size={isMobile ? 20 : 24} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <h3 style={{ fontSize: isMobile ? '0.95rem' : '1.15rem', fontWeight: '900', margin: 0, lineHeight: '1.25' }}>
+                  Need a Plumber or Electrician?
+                </h3>
+                <p style={{ fontSize: isMobile ? '0.72rem' : '0.8rem', color: '#DCFCE7', margin: '2px 0 0 0' }}>
+                  Book a verified Mistri at a fixed price, in minutes.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); navigateTo('services'); }}
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#15803D',
+                border: 'none',
+                borderRadius: '9999px',
+                padding: isMobile ? '7px 12px' : '9px 18px',
+                fontWeight: '800',
+                fontSize: isMobile ? '0.72rem' : '0.82rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>Book Now</span>
+              <ArrowRight size={14} />
+            </button>
           </div>
         </div>
       </section>

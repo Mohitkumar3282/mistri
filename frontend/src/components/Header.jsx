@@ -16,6 +16,7 @@ import {
   X,
   Bell,
   Gift,
+  Wrench,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import Logo from './Logo';
@@ -684,6 +685,27 @@ export const Header = () => {
           >
             <Layers size={16} />
             <span>ALL CATEGORIES</span>
+          </button>
+
+          {/* Services Button */}
+          <button
+            onClick={() => navigateTo('services')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: 'none',
+              color: '#FFFFFF',
+              padding: '10px 14px',
+              fontWeight: '700',
+              fontSize: '0.835rem',
+              cursor: 'pointer',
+              border: 'none',
+              flexShrink: 0,
+            }}
+          >
+            <Wrench size={15} />
+            <span>SERVICES</span>
           </button>
 
           {/* Category Links - every active category, not just the first 10; the bar
