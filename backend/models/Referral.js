@@ -39,7 +39,7 @@ const walletTransactionSchema = new mongoose.Schema({
   referralId: { type: mongoose.Schema.Types.ObjectId, index: true },
   orderId: String,
   bankAccount: mongoose.Schema.Types.Mixed,
-  type: { type: String, enum: ['referral_reward', 'reversal', 'adjustment'], required: true },
+  type: { type: String, enum: ['referral_reward', 'reversal', 'adjustment', 'milestone_reward'], required: true },
   status: { type: String, enum: ['Pending', 'Credited', 'Paid', 'Reversed', 'Rejected'], default: 'Credited' },
   amount: { type: Number, required: true },
   balanceAfter: { type: Number, default: 0 },

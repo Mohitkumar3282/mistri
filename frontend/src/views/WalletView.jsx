@@ -5,7 +5,7 @@ import api from '../services/api';
 import OnlinePaymentModal from '../components/OnlinePaymentModal';
 
 export default function WalletView() {
-  const { navigateTo, addToast } = useStore();
+  const { navigateTo, addToast, t } = useStore();
   const [wallet, setWallet] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savingBank, setSavingBank] = useState(false);
@@ -101,7 +101,7 @@ export default function WalletView() {
 
   return <main style={{ maxWidth: 760, margin: '0 auto', padding: '20px 16px 48px' }}>
     <button onClick={() => navigateTo('profile')} style={{ display: 'flex', alignItems: 'center', gap: 8, border: 0, background: 'none', color: '#64748B', padding: '8px 0 18px', cursor: 'pointer' }}><ArrowLeft size={18}/> My Profile</button>
-    <h1 style={{ margin: '0 0 18px', color: '#172033', fontSize: 25 }}>My Wallet</h1>
+    <h1 style={{ margin: '0 0 18px', color: '#172033', fontSize: 25 }}>{t('wallet.title')}</h1>
     <section style={{ borderRadius: 18, padding: 22, color: 'white', background: 'linear-gradient(120deg,#0B2947,#145586)', boxShadow: '0 8px 24px rgba(11,41,71,.18)' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', opacity: .9 }}><Wallet size={20}/><span style={{ fontWeight: 700 }}>Available balance</span></div>
       {loading ? <div style={{ padding: '24px 0 6px' }}><Loader2 className="spin" size={24}/></div> : <div style={{ fontSize: 36, lineHeight: 1.2, fontWeight: 850, marginTop: 14 }}>₹{Number(wallet?.balance || 0).toLocaleString('en-IN')}</div>}

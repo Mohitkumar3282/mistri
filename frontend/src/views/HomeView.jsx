@@ -30,7 +30,7 @@ import ProductCard from '../components/ProductCard';
 import CategoryCard from '../components/CategoryCard';
 
 export const HomeView = () => {
-  const { navigateTo, setIsQuotationOpen, products, categories, siteSettings, banners, addToast } = useStore();
+  const { navigateTo, setIsQuotationOpen, products, categories, siteSettings, banners, addToast, t } = useStore();
   const [activeSlide, setActiveSlide] = useState(0);
   const [isMobile, setIsMobile] = useState(
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
@@ -198,16 +198,178 @@ export const HomeView = () => {
     return Array.from(brandMap.values());
   }, [products]);
 
+  // Renders one hero slide's content (image + optional text overlay). Shared by both
+  // the static single-banner branch and the multi-banner carousel branch below, so a
+  // banner looks identical either way.
+  const renderHeroSlide = (slide) => {
+    const imageUrl = typeof slide.image === 'object' ? slide.image?.url : slide.image;
+    const hasFullImage = Boolean(imageUrl);
+
+    const handleBannerClick = () => {
+      const target = slide.target;
+      if (!target) {
+        navigateTo('products');
+        return;
+      }
+      if (target === 'contact') {
+        setIsQuotationOpen(true);
+        return;
+      }
+      if (target === 'services' || target === 'mistris') {
+        navigateTo('services');
+        return;
+      }
+      if (target === 'products') {
+        navigateTo('products');
+        return;
+      }
+      navigateTo('category-products', { slug: target, categoryName: slide.title || 'Products' });
+    };
+
+    const showTextOverlay = slide.showTextOverlay !== false && (slide.title || slide.subtitle || slide.badge || slide.ctaText);
+    const objectFitMode = slide.imageFit || 'cover';
+
+    return (
+      <div
+        onClick={() => { if (heroDragMovedRef.current) return; handleBannerClick(); }}
+        style={{
+          position: 'relative',
+          width: '100%',
+          flex: '0 0 100%',
+          minHeight: isMobile ? '175px' : '280px',
+          height: isMobile ? '175px' : 'clamp(280px, 24vw, 440px)',
+          backgroundColor: '#0B2947',
+          overflow: 'hidden',
+          cursor: 'pointer',
+          borderRadius: 'var(--radius-lg)',
+          userSelect: 'none',
+        }}
+      >
+        {hasFullImage && (
+          <img
+            src={imageUrl}
+            alt={slide.title || 'Banner'}
+            draggable={false}
+            onDragStart={(e) => e.preventDefault()}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: objectFitMode,
+              objectPosition: 'center',
+              display: 'block',
+            }}
+          />
+        )}
+
+        {(!hasFullImage || showTextOverlay) && (
+          <div
+            style={{
+              position: 'relative',
+              zIndex: 2,
+              width: '100%',
+              height: '100%',
+              background: hasFullImage
+                ? 'linear-gradient(90deg, rgba(11, 41, 71, 0.92) 0%, rgba(11, 41, 71, 0.68) 55%, rgba(11, 41, 71, 0.15) 100%)'
+                : (slide.gradient || 'linear-gradient(105deg, #0B2947 0%, #163E68 60%, #0F172A 100%)'),
+              padding: isMobile ? '1.1rem 1.25rem' : '1.75rem 2.5rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              color: '#FFFFFF',
+              maxWidth: hasFullImage ? (isMobile ? '100%' : '65%') : '100%',
+              boxSizing: 'border-box',
+            }}
+          >
+            {slide.badge && (
+              <span
+                style={{
+                  backgroundColor: '#EAB308',
+                  color: '#0B2947',
+                  padding: '3px 10px',
+                  borderRadius: '4px',
+                  fontWeight: '800',
+                  fontSize: '0.72rem',
+                  marginBottom: '6px',
+                  width: 'fit-content',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.3px',
+                }}
+              >
+                📦 {slide.badge}
+              </span>
+            )}
+            {slide.title && (
+              <h2 style={{ fontSize: isMobile ? '1.25rem' : '1.85rem', fontWeight: '900', marginBottom: '6px', lineHeight: 1.2, textShadow: hasFullImage ? '0 2px 4px rgba(0,0,0,0.5)' : 'none' }}>
+                {slide.title}
+              </h2>
+            )}
+            {(slide.subtitle || slide.desc) && (
+              <p style={{ fontSize: isMobile ? '0.78rem' : '0.92rem', color: '#E2E8F0', marginBottom: '14px', lineHeight: 1.4, textShadow: hasFullImage ? '0 1px 3px rgba(0,0,0,0.5)' : 'none', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                {slide.subtitle || slide.desc}
+              </p>
+            )}
+            <div>
+              <span
+                style={{
+                  backgroundColor: '#064E3B',
+                  color: '#FFFFFF',
+                  padding: isMobile ? '5px 14px' : '7px 18px',
+                  borderRadius: '9999px',
+                  fontSize: '0.78rem',
+                  fontWeight: '800',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: '0 3px 10px rgba(6, 78, 59, 0.4)',
+                }}
+              >
+                <ShoppingCart size={14} />
+                <span>{slide.ctaText || slide.cta || 'ORDER NOW'}</span>
+                <ChevronRight size={14} />
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '100vh', paddingBottom: '2rem' }}>
-      {/* 1. HERO PROMO BANNER CAROUSEL */}
-      {heroBanners.length > 0 && (
+      {/* 1. HERO PROMO BANNER - zero banners: render nothing at all */}
+      {heroBanners.length === 1 && (
+        /* Exactly one active banner: a plain static banner. No track/transform, no
+           drag handlers, no autoplay timer, no dots - there is nothing to slide to,
+           so none of that machinery is even mounted. */
+        <section style={{ padding: '0.65rem 0 0.5rem 0' }}>
+          <div className="container" style={isMobile ? undefined : { maxWidth: '1480px' }}>
+            <div
+              style={{
+                position: 'relative',
+                width: '100%',
+                borderRadius: 'var(--radius-lg)',
+                overflow: 'hidden',
+                boxShadow: 'var(--shadow-card)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              {renderHeroSlide(heroBanners[0])}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {heroBanners.length > 1 && (
       <section style={{ padding: '0.65rem 0 0.5rem 0' }}>
-        <div className="container">
+        <div className="container" style={isMobile ? undefined : { maxWidth: '1480px' }}>
           <div
             ref={heroViewportRef}
             onTouchStart={(e) => handleHeroDragStart(e.targetTouches[0].clientX)}
-            onTouchMove={(e) => handleHeroDragMove(e.targetTouches[0].clientX)}
+            onTouchMove={(e) => { if (isHeroDragging) handleHeroDragMove(e.targetTouches[0].clientX); }}
             onTouchEnd={handleHeroDragEnd}
             onMouseDown={(e) => { e.preventDefault(); handleHeroDragStart(e.clientX); }}
             onMouseMove={(e) => { if (isHeroDragging) handleHeroDragMove(e.clientX); }}
@@ -225,7 +387,7 @@ export const HomeView = () => {
               WebkitUserSelect: 'none',
               WebkitTapHighlightColor: 'transparent',
               overscrollBehaviorX: 'none',
-              cursor: heroSlideCount > 1 ? (isHeroDragging ? 'grabbing' : 'grab') : 'default',
+              cursor: isHeroDragging ? 'grabbing' : 'grab',
             }}
           >
           <div
@@ -238,169 +400,33 @@ export const HomeView = () => {
               transition: isHeroDragging ? 'none' : 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            {heroBanners.map((slide, idx) => {
-              const imageUrl = typeof slide.image === 'object' ? slide.image?.url : slide.image;
-              const hasFullImage = Boolean(imageUrl);
-
-              const handleBannerClick = () => {
-                const target = slide.target;
-                if (!target) {
-                  navigateTo('products');
-                  return;
-                }
-                if (target === 'contact') {
-                  setIsQuotationOpen(true);
-                  return;
-                }
-                if (target === 'services' || target === 'mistris') {
-                  navigateTo('services');
-                  return;
-                }
-                if (target === 'products') {
-                  navigateTo('products');
-                  return;
-                }
-                navigateTo('category-products', { slug: target, categoryName: slide.title || 'Products' });
-              };
-
-              const showTextOverlay = slide.showTextOverlay !== false && (slide.title || slide.subtitle || slide.badge || slide.ctaText);
-              const objectFitMode = slide.imageFit || 'cover';
-
-              return (
-                <div
-                  key={slide.id || idx}
-                  onClick={() => { if (heroDragMovedRef.current) return; handleBannerClick(); }}
-                  style={{
-                    position: 'relative',
-                    width: '100%',
-                    flex: '0 0 100%',
-                    minHeight: isMobile ? '175px' : '240px',
-                    height: isMobile ? '175px' : 'clamp(230px, 24vw, 320px)',
-                    backgroundColor: '#0B2947',
-                    overflow: 'hidden',
-                    cursor: 'pointer',
-                    borderRadius: 'var(--radius-lg)',
-                    userSelect: 'none',
-                  }}
-                >
-                  {hasFullImage && (
-                    <img
-                      src={imageUrl}
-                      alt={slide.title || 'Banner'}
-                      draggable={false}
-                      onDragStart={(e) => e.preventDefault()}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        height: '100%',
-                        objectFit: objectFitMode,
-                        objectPosition: 'center',
-                        display: 'block',
-                      }}
-                    />
-                  )}
-
-                  {(!hasFullImage || showTextOverlay) && (
-                    <div
-                      style={{
-                        position: 'relative',
-                        zIndex: 2,
-                        width: '100%',
-                        height: '100%',
-                        background: hasFullImage
-                          ? 'linear-gradient(90deg, rgba(11, 41, 71, 0.92) 0%, rgba(11, 41, 71, 0.68) 55%, rgba(11, 41, 71, 0.15) 100%)'
-                          : (slide.gradient || 'linear-gradient(105deg, #0B2947 0%, #163E68 60%, #0F172A 100%)'),
-                        padding: isMobile ? '1.1rem 1.25rem' : '1.75rem 2.5rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'center',
-                        color: '#FFFFFF',
-                        maxWidth: hasFullImage ? (isMobile ? '100%' : '65%') : '100%',
-                        boxSizing: 'border-box',
-                      }}
-                    >
-                      {slide.badge && (
-                        <span
-                          style={{
-                            backgroundColor: '#EAB308',
-                            color: '#0B2947',
-                            padding: '3px 10px',
-                            borderRadius: '4px',
-                            fontWeight: '800',
-                            fontSize: '0.72rem',
-                            marginBottom: '6px',
-                            width: 'fit-content',
-                            boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.3px',
-                          }}
-                        >
-                          📦 {slide.badge}
-                        </span>
-                      )}
-                      {slide.title && (
-                        <h2 style={{ fontSize: isMobile ? '1.25rem' : '1.85rem', fontWeight: '900', marginBottom: '6px', lineHeight: 1.2, textShadow: hasFullImage ? '0 2px 4px rgba(0,0,0,0.5)' : 'none' }}>
-                          {slide.title}
-                        </h2>
-                      )}
-                      {(slide.subtitle || slide.desc) && (
-                        <p style={{ fontSize: isMobile ? '0.78rem' : '0.92rem', color: '#E2E8F0', marginBottom: '14px', lineHeight: 1.4, textShadow: hasFullImage ? '0 1px 3px rgba(0,0,0,0.5)' : 'none', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                          {slide.subtitle || slide.desc}
-                        </p>
-                      )}
-                      <div>
-                        <span
-                          style={{
-                            backgroundColor: '#064E3B',
-                            color: '#FFFFFF',
-                            padding: isMobile ? '5px 14px' : '7px 18px',
-                            borderRadius: '9999px',
-                            fontSize: '0.78rem',
-                            fontWeight: '800',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            boxShadow: '0 3px 10px rgba(6, 78, 59, 0.4)',
-                          }}
-                        >
-                          <ShoppingCart size={14} />
-                          <span>{slide.ctaText || slide.cta || 'ORDER NOW'}</span>
-                          <ChevronRight size={14} />
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            {heroBanners.map((slide, idx) => (
+              <React.Fragment key={slide.id || idx}>{renderHeroSlide(slide)}</React.Fragment>
+            ))}
           </div>
 
             {/* Carousel Navigation Indicators */}
-            {heroBanners.length > 1 && (
-              <div style={{ position: 'absolute', bottom: '5px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '5px', zIndex: 5 }}>
-                {heroBanners.map((_, idx) => (
-                  <button
-                    key={idx}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveSlide(idx);
-                    }}
-                    style={{
-                      width: activeSlide % heroBanners.length === idx ? '18px' : '6px',
-                      height: '6px',
-                      borderRadius: '3px',
-                      backgroundColor: activeSlide % heroBanners.length === idx ? '#064E3B' : 'rgba(0,0,0,0.25)',
-                      border: 'none',
-                      padding: 0,
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease',
-                    }}
-                  />
-                ))}
-              </div>
-            )}
+            <div style={{ position: 'absolute', bottom: '5px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '5px', zIndex: 5 }}>
+              {heroBanners.map((_, idx) => (
+                <button
+                  key={idx}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveSlide(idx);
+                  }}
+                  style={{
+                    width: activeSlide % heroBanners.length === idx ? '18px' : '6px',
+                    height: '6px',
+                    borderRadius: '3px',
+                    backgroundColor: activeSlide % heroBanners.length === idx ? '#064E3B' : 'rgba(0,0,0,0.25)',
+                    border: 'none',
+                    padding: 0,
+                    cursor: 'pointer',
+                    transition: 'all 0.3s ease',
+                  }}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -428,7 +454,7 @@ export const HomeView = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <div style={{ width: '4px', height: '18px', backgroundColor: 'var(--brand-orange)', borderRadius: '2px' }} />
                 <h2 style={{ fontSize: isMobile ? '1.05rem' : '1.25rem', fontWeight: '800', color: 'var(--primary-navy)', lineHeight: 1.2 }}>
-                  Bestseller Materials • Express Delivery
+                  {t('home.bestsellerHeading')}
                 </h2>
               </div>
 
@@ -512,7 +538,7 @@ export const HomeView = () => {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  <span>See All</span>
+                  <span>{t('home.seeAll')}</span>
                   <ArrowRight size={14} />
                 </button>
               </div>
@@ -569,17 +595,17 @@ export const HomeView = () => {
                   boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
                 }}
               >
-                <span>🛡️ 100% ORIGINAL</span>
+                <span>{t('home.guaranteeBadge')}</span>
               </div>
 
               <h3 style={{ fontSize: isMobile ? '1.05rem' : '1.35rem', fontWeight: '900', color: '#FFFFFF', lineHeight: '1.2', marginBottom: '3px' }}>
-                Mistri Guarantee
+                {t('home.guaranteeTitle')}
               </h3>
               <div style={{ fontSize: isMobile ? '0.82rem' : '0.92rem', fontWeight: '800', color: '#FEF08A', marginBottom: '4px' }}>
-                100% Original Materials
+                {t('home.guaranteeSubtitle')}
               </div>
               <p style={{ fontSize: isMobile ? '0.72rem' : '0.78rem', color: '#E0F2FE', lineHeight: '1.35', marginBottom: isMobile ? '8px' : '12px', maxWidth: '360px' }}>
-                Verify product authenticity using official manufacturer apps and direct mill test reports.
+                {t('home.guaranteeDesc')}
               </p>
 
               {/* Verified Brand Logos Row */}
@@ -642,7 +668,7 @@ export const HomeView = () => {
                   <div style={{ margin: isMobile ? '2px 0' : '4px 0', padding: isMobile ? '2px' : '3px', backgroundColor: '#FFFFFF', borderRadius: '4px' }}>
                     <QrCode size={isMobile ? 28 : 38} color="#000000" />
                   </div>
-                  <span style={{ fontSize: isMobile ? '0.42rem' : '0.48rem', fontWeight: '800', color: '#038A53' }}>✓ VERIFIED GENUINE</span>
+                  <span style={{ fontSize: isMobile ? '0.42rem' : '0.48rem', fontWeight: '800', color: '#038A53' }}>{t('home.verifiedGenuine')}</span>
                 </div>
 
                 <div style={{ width: isMobile ? '16px' : '20px', height: '2px', backgroundColor: '#334155', borderRadius: '1px' }} />
@@ -687,10 +713,10 @@ export const HomeView = () => {
               </div>
               <div style={{ minWidth: 0 }}>
                 <h3 style={{ fontSize: isMobile ? '0.95rem' : '1.15rem', fontWeight: '900', margin: 0, lineHeight: '1.25' }}>
-                  Need a Plumber or Electrician?
+                  {t('home.servicesTitle')}
                 </h3>
                 <p style={{ fontSize: isMobile ? '0.72rem' : '0.8rem', color: '#DCFCE7', margin: '2px 0 0 0' }}>
-                  Book a verified Mistri at a fixed price, in minutes.
+                  {t('home.servicesSubtitle')}
                 </p>
               </div>
             </div>
@@ -713,7 +739,7 @@ export const HomeView = () => {
                 whiteSpace: 'nowrap',
               }}
             >
-              <span>Book Now</span>
+              <span>{t('common.bookNow')}</span>
               <ArrowRight size={14} />
             </button>
           </div>
@@ -957,13 +983,13 @@ export const HomeView = () => {
             <div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'var(--qc-ice-blue)', color: 'var(--primary-navy)', padding: '3px 10px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: '800', marginBottom: '8px' }}>
                 <HardHat size={14} color="#F59E0B" />
-                <span>COMMERCIAL CONTRACTORS & BUILDERS</span>
+                <span>{t('home.b2bBadge')}</span>
               </div>
               <h3 style={{ fontSize: '1.45rem', fontWeight: '800', color: 'var(--primary-navy)', marginBottom: '8px' }}>
-                Need 500+ Bags or Multi-Tonne Rebars?
+                {t('home.b2bTitle')}
               </h3>
               <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '14px' }}>
-                Upload your Bill of Quantities (BOQ) or blueprint. Get instant depot-direct quote with guaranteed 60-min express crane site delivery.
+                {t('home.b2bDesc')}
               </p>
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button
@@ -971,13 +997,13 @@ export const HomeView = () => {
                   className="btn btn-primary"
                   style={{ backgroundColor: '#F59E0B', color: '#0B2947', fontWeight: '800' }}
                 >
-                  Request Bulk BOQ Quote
+                  {t('home.b2bQuoteBtn')}
                 </button>
                 <button
                   onClick={() => navigateTo('help')}
                   className="btn btn-secondary"
                 >
-                  Contractor Credit Terms
+                  {t('home.b2bCreditBtn')}
                 </button>
               </div>
             </div>
@@ -994,15 +1020,15 @@ export const HomeView = () => {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem', fontWeight: '700', color: 'var(--primary-navy)' }}>
                 <CheckCircle2 size={18} color="var(--qc-green)" />
-                <span>Automated GST Input Tax Credit (ITC)</span>
+                <span>{t('home.b2bGst')}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem', fontWeight: '700', color: 'var(--primary-navy)' }}>
                 <CheckCircle2 size={18} color="var(--qc-green)" />
-                <span>Mill Test Certificate (MTC) Provided</span>
+                <span>{t('home.b2bMtc')}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem', fontWeight: '700', color: 'var(--primary-navy)' }}>
                 <CheckCircle2 size={18} color="var(--qc-green)" />
-                <span>Direct Crane & Dumper Unloading</span>
+                <span>{t('home.b2bCrane')}</span>
               </div>
             </div>
           </div>
@@ -1016,10 +1042,10 @@ export const HomeView = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <div>
                 <span style={{ fontSize: '0.72rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                  Authorized Partner Depots
+                  {t('home.brandsEyebrow')}
                 </span>
                 <h3 style={{ fontSize: '1.2rem', color: 'var(--primary-navy)', fontWeight: '800' }}>
-                  Certified National Brands
+                  {t('home.brandsTitle')}
                 </h3>
               </div>
             </div>
@@ -1066,7 +1092,7 @@ export const HomeView = () => {
                     <div style={{ fontWeight: '700', fontSize: '0.82rem', color: 'var(--primary-navy)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {brand.name}
                     </div>
-                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{brand.count} {brand.count === 1 ? 'Product' : 'Products'}</div>
+                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{brand.count} {brand.count === 1 ? t('home.productSingular') : t('home.productPlural')}</div>
                   </div>
                 </div>
               ))}

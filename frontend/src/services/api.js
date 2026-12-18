@@ -96,9 +96,17 @@ export const api = {
   updateReferralStatus: (id, status) => request(`/admin/referrals/${encodeURIComponent(id)}/status`, json('PATCH', { status }, { auth: 'admin' })),
   updateWalletWithdrawal: (id, status) => request(`/admin/wallet/withdrawals/${encodeURIComponent(id)}`, json('PATCH', { status }, { auth: 'admin' })),
 
-  // Saved addresses & wishlist of the signed-in shopper
+  // Purchase milestone gifts: "spend ₹X, get a ₹Y wallet gift"
+  getMilestoneProgress: () => request('/milestones/me', { auth: 'user', quiet: true }),
+  getAdminMilestoneConfig: () => request('/admin/milestones/config', { auth: 'admin', quiet: true }),
+  saveMilestoneConfig: (data) => request('/admin/milestones/config', json('PUT', data, { auth: 'admin' })),
+
+  // Saved addresses, wishlist & language preference of the signed-in shopper
   getAccountData: () => request('/auth/account', { auth: 'user', quiet: true }),
   saveAccountData: (data) => request('/auth/account', json('PUT', data, { auth: 'user', quiet: true })),
+
+  // Dynamic (DB-sourced) content translation - public, cached server-side
+  translate: (texts, target) => request('/translate', json('POST', { texts, target }, { quiet: true })),
 
   // Products (Materials)
   getProducts: (params = {}) => request(withQuery('/products', params)),

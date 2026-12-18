@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Wrench, X, Calendar, Clock, MapPin, Phone, User, CheckCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
@@ -202,8 +202,19 @@ const ServiceBookingModal = ({ service, onClose }) => {
 };
 
 export const ServicesView = () => {
-  const { services, user, openLoginModal } = useStore();
+  const { services, user, openLoginModal, t, language, translateDynamic } = useStore();
   const [bookingService, setBookingService] = useState(null);
+  const [dynText, setDynText] = useState({});
+
+  // Translate admin-entered service titles/categories for display only - the
+  // original English values in `services` are never touched.
+  useEffect(() => {
+    const texts = services.flatMap((s) => [s.title, s.category].filter(Boolean));
+    if (!texts.length) return;
+    translateDynamic(texts).then(setDynText);
+  }, [services, language]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dt = (text) => dynText[text] || text;
 
   const handleBookNow = (service) => {
     if (!user) {
@@ -233,18 +244,18 @@ export const ServicesView = () => {
             <Wrench size={20} strokeWidth={2} />
           </div>
           <h1 style={{ fontSize: 'clamp(1.35rem, 4vw, 2.1rem)', fontWeight: '800', margin: 0, color: 'var(--text-primary)', lineHeight: 1.2 }}>
-            Book a Mistri
+            {t('services.heading')}
           </h1>
         </div>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', margin: 0, maxWidth: '560px', lineHeight: 1.45 }}>
-          Hire verified technicians for plumbing, electrical work, carpentry and more - at a fixed price.
+          {t('services.subheading')}
         </p>
       </div>
 
       {services.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '3.5rem 1.5rem', background: 'var(--bg-card)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-          <h3 style={{ fontSize: '1.15rem', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>No services available yet</h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>Please check back soon.</p>
+          <h3 style={{ fontSize: '1.15rem', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>{t('services.empty')}</h3>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>{t('services.emptyHint')}</p>
         </div>
       ) : (
         <div className="product-grid">
@@ -259,10 +270,10 @@ export const ServicesView = () => {
                   )}
                 </div>
                 <div className="qc-product-body">
-                  <h3 className="qc-product-title" title={s.title}>{s.title}</h3>
+                  <h3 className="qc-product-title" title={s.title}>{dt(s.title)}</h3>
                   {s.category && (
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {s.category}
+                      {dt(s.category)}
                     </div>
                   )}
                   <div className="qc-product-price-row">
@@ -279,7 +290,7 @@ export const ServicesView = () => {
                   className="btn btn-primary btn-sm btn-block"
                   onClick={(e) => { e.stopPropagation(); handleBookNow(s); }}
                 >
-                  Book Now
+                  {t('common.bookNow')}
                 </button>
               </div>
             </div>

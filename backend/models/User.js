@@ -55,6 +55,12 @@ const userSchema = new mongoose.Schema(
       default: '',
     },
 
+    preferredLanguage: {
+      type: String,
+      enum: ['en', 'hi'],
+      default: 'en',
+    },
+
     // Id the admin panel generated for accounts it created before they reached the
     // server (e.g. "usr_1726..."). Lets those records keep resolving after sync.
     clientId: { type: String, trim: true, index: true, sparse: true },

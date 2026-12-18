@@ -18,6 +18,8 @@ import uploadRoutes from './routes/uploadRoutes.js';
 import categorySectionRoutes from './routes/categorySectionRoutes.js';
 import notificationsRoutes from './routes/notificationsRoutes.js';
 import referralRoutes from './routes/referralRoutes.js';
+import translateRoutes from './routes/translateRoutes.js';
+import milestoneRoutes from './routes/milestoneRoutes.js';
 import {
   couponRoutes,
   settingsRoutes,
@@ -112,6 +114,8 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/translate', translateRoutes);
+app.use('/api/milestones', milestoneRoutes);
 
 // Error Handling Middlewares
 app.use(notFound);

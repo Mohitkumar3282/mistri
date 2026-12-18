@@ -5,6 +5,8 @@ import { computeTotals, resolveVariantOptions, unitPrice, getCartItemKey } from 
 import { getDeliverySchedule } from '../utils/deliverySchedule';
 import orderAlertAudio from '../assets/WhatsApp Audio 2026-11-12 at 23.04.00.mpeg';
 import { auth, googleProvider } from '../config/firebase';
+import en from '../i18n/en.json';
+import hi from '../i18n/hi.json';
 import {
   signInWithPopup,
   signInWithEmailAndPassword,
@@ -334,6 +336,9 @@ export const StoreProvider = ({ children }) => {
   // Admin Active Tab
   const [adminActiveTab, setAdminActiveTab] = useState(initialRoute.params.tab || 'dashboard');
 
+  // Language (English / Hindi)
+  const [language, setLanguageState] = useState(() => getStored('language', 'en'));
+
   // Dynamic Reactive Entities (Initialized from LocalStorage with fallback)
   const [products, setProducts] = useState(() => getStored('products', INITIAL_PRODUCTS));
   const [isProductsLoaded, setIsProductsLoaded] = useState(() => {
@@ -425,6 +430,99 @@ export const StoreProvider = ({ children }) => {
 
   // Exclusive Admin Authentication State
   const [adminUser, setAdminUser] = useState(() => getStored('admin_user', null));
+
+  // Language dictionaries (static UI strings) and dynamic (DB-content) translation cache
+  const dictionaries = { en, hi };
+  // v2: bumped because the first version of the translate service's auto-detected
+  // source language occasionally misfired on short brand/abbreviation-heavy strings
+  // (e.g. "Ashirvad SWR Fittings") and cached them back unchanged - this discards
+  // those stale no-op entries so they get re-translated now that it's fixed.
+  const dynTranslationCacheRef = useRef(getStored('i18n_dyn_v2', {}));
+  // Coalesces calls to translateDynamic that land within the same short window (many
+  // product/category cards mounting at once) into a single batched /api/translate
+  // request instead of one request per card.
+  const dynPendingRef = useRef({ texts: new Set(), resolvers: [], timer: null });
+
+  const t = (key, fallback) => {
+    return dictionaries[language]?.[key] ?? dictionaries.en[key] ?? fallback ?? key;
+  };
+
+  // skipServerSync: true when the language is being applied FROM a server value
+  // (e.g. right after login) so it isn't immediately written straight back.
+  const setLanguage = (lang, { skipServerSync } = {}) => {
+    if (!['en', 'hi'].includes(lang)) return;
+    setLanguageState(lang);
+    setStored('language', lang);
+    document.documentElement.lang = lang;
+    document.documentElement.setAttribute('data-lang', lang);
+    if (!skipServerSync && user) {
+      api.saveAccountData({ preferredLanguage: lang }).catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.setAttribute('data-lang', language);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Flushes whatever text is queued in dynPendingRef as one batched translate call,
+  // resolving every caller waiting on it (cache hits already resolved immediately).
+  const flushDynQueue = async () => {
+    const pending = dynPendingRef.current;
+    const misses = [...pending.texts];
+    const resolvers = pending.resolvers;
+    dynPendingRef.current = { texts: new Set(), resolvers: [], timer: null };
+    if (!misses.length) return;
+
+    const cache = dynTranslationCacheRef.current;
+    let translations = {};
+    try {
+      const res = await api.translate(misses, language);
+      translations = res?.data || {};
+    } catch (err) {
+      // Translate endpoint unreachable - every miss falls back to its original text below.
+    }
+    misses.forEach((text) => {
+      const translated = translations[text] || text;
+      cache[`${language}::${text}`] = translated;
+    });
+    setStored('i18n_dyn_v2', cache);
+    resolvers.forEach((resolve) => resolve());
+  };
+
+  // Translates admin-entered dynamic content (product/category/service names &
+  // descriptions) for display only - never overwrites the original English DB value.
+  // Cache-first, and coalesces concurrent callers (many cards mounting at once) into
+  // one batched request; falls back to the original text for anything the API can't
+  // translate so a slow/broken translate endpoint never blanks out real content.
+  const translateDynamic = async (texts) => {
+    const list = (Array.isArray(texts) ? texts : [texts]).filter((x) => typeof x === 'string' && x.trim());
+    if (language === 'en' || !list.length) return Object.fromEntries(list.map((x) => [x, x]));
+
+    const cache = dynTranslationCacheRef.current;
+    const result = {};
+    const misses = [];
+    list.forEach((text) => {
+      const cacheKey = `${language}::${text}`;
+      if (cache[cacheKey]) result[text] = cache[cacheKey];
+      else misses.push(text);
+    });
+
+    if (misses.length) {
+      const pending = dynPendingRef.current;
+      misses.forEach((text) => pending.texts.add(text));
+      const waitForFlush = new Promise((resolve) => pending.resolvers.push(resolve));
+      if (!pending.timer) {
+        pending.timer = setTimeout(flushDynQueue, 30);
+      }
+      await waitForFlush;
+      misses.forEach((text) => {
+        result[text] = cache[`${language}::${text}`] || text;
+      });
+    }
+
+    return result;
+  };
 
   // Cart State (Initialized from storage or starts empty for real shopping)
   const [cart, setCart] = useState(() => getStored('cart', []));
@@ -1200,6 +1298,7 @@ export const StoreProvider = ({ children }) => {
     tier: data.tier || 'Standard Builder Tier',
     status: 'Active',
     city: currentCity,
+    preferredLanguage: ['en', 'hi'].includes(data.preferredLanguage) ? data.preferredLanguage : 'en',
     ...extra,
   });
 
@@ -1209,6 +1308,7 @@ export const StoreProvider = ({ children }) => {
     setUser(profile);
     setIsLoginModalOpen(false);
     addToast(welcome, 'success');
+    if (profile.preferredLanguage) setLanguage(profile.preferredLanguage, { skipServerSync: true });
 
     const execCb = callback || authSuccessCallback;
     if (typeof execCb === 'function') {
@@ -2584,6 +2684,12 @@ export const StoreProvider = ({ children }) => {
         setSearchQuery,
         adminActiveTab,
         setAdminActiveTab,
+
+        // Language (English / Hindi)
+        language,
+        setLanguage,
+        t,
+        translateDynamic,
 
         // Location & Cities
         currentCity,

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, ChevronDown, ShoppingCart, Wallet, X, Bell } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import Logo from './Logo';
+import LanguageSwitcher from './LanguageSwitcher';
 
 export const MobileHeader = () => {
   const {
@@ -115,8 +116,10 @@ export const MobileHeader = () => {
           </div>
         </div>
 
-        {/* Right: Notification Bell + Dark Cart Icon */}
+        {/* Right: Language Switcher + Notification Bell + Dark Cart Icon */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+
+          <LanguageSwitcher compact />
 
           {user && (
             <button

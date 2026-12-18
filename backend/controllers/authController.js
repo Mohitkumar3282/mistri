@@ -39,10 +39,11 @@ let mockUsers = [
  */
 export const registerUser = async (req, res, next) => {
   try {
-    const { name, email, password, phone, role, company, gstin, city, referralCode } = req.body;
+    const { name, email, password, phone, role, company, gstin, city, referralCode, preferredLanguage } = req.body;
 
     // Never let a request self-assign a privileged role.
     const safeRole = ['customer', 'mistri'].includes(role) ? role : 'customer';
+    const safeLanguage = ['en', 'hi'].includes(preferredLanguage) ? preferredLanguage : 'en';
 
     if (!name || !password) {
       return res.status(400).json({ success: false, message: 'Please provide your name and a password' });
@@ -82,6 +83,7 @@ export const registerUser = async (req, res, next) => {
         company: company || '',
         gstin: gstin || '',
         city: city || '',
+        preferredLanguage: safeLanguage,
       };
       if (cleanEmail) {
         userData.email = cleanEmail;
@@ -105,6 +107,7 @@ export const registerUser = async (req, res, next) => {
           role: user.role,
           phone: user.phone,
           referralCode: user.referralCode,
+          preferredLanguage: user.preferredLanguage || 'en',
           token: generateToken(user._id, user.role),
         },
       });
@@ -130,6 +133,7 @@ export const registerUser = async (req, res, next) => {
         email: cleanEmail || '',
         phone: cleanPhone,
         role: safeRole,
+        preferredLanguage: safeLanguage,
       };
       mockUsers.push(newUser);
 
@@ -177,6 +181,7 @@ export const loginUser = async (req, res, next) => {
             role: 'admin',
             phone: '+91 98260 00001',
             avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200',
+            preferredLanguage: 'en',
             token: generateToken('usr_admin_root', 'admin'),
           },
         });
@@ -221,6 +226,7 @@ export const loginUser = async (req, res, next) => {
             gstin: user.gstin,
             tier: user.tier,
             status: user.status,
+            preferredLanguage: user.preferredLanguage || 'en',
             token: generateToken(user._id, user.role),
           },
         });
@@ -246,6 +252,7 @@ export const loginUser = async (req, res, next) => {
             role: demoUser.role,
             phone: demoUser.phone,
             avatar: demoUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200',
+            preferredLanguage: demoUser.preferredLanguage || 'en',
             token: generateToken(demoUser._id, demoUser.role),
           },
         });
@@ -379,7 +386,7 @@ export const getFcmTokenStatus = async (req, res) => {
 
 
 /**
- * @desc    Get the signed-in account's saved addresses and wishlist
+ * @desc    Get the signed-in account's saved addresses, wishlist, and language preference
  * @route   GET /api/auth/account
  * @access  Private
  */
@@ -387,13 +394,17 @@ export const getAccountData = async (req, res, next) => {
   try {
     let user = null;
     try {
-      user = await User.findById(req.user._id).select('addresses wishlist').lean();
+      user = await User.findById(req.user._id).select('addresses wishlist preferredLanguage').lean();
     } catch (dbError) {
       // Built-in accounts (e.g. the root admin) have no database document.
     }
     res.json({
       success: true,
-      data: { addresses: user?.addresses || [], wishlist: user?.wishlist || [] },
+      data: {
+        addresses: user?.addresses || [],
+        wishlist: user?.wishlist || [],
+        preferredLanguage: user?.preferredLanguage || 'en',
+      },
     });
   } catch (error) {
     next(error);
@@ -401,7 +412,7 @@ export const getAccountData = async (req, res, next) => {
 };
 
 /**
- * @desc    Save the signed-in account's addresses and/or wishlist
+ * @desc    Save the signed-in account's addresses, wishlist, and/or language preference
  * @route   PUT /api/auth/account
  * @access  Private
  */
@@ -416,18 +427,23 @@ export const updateAccountData = async (req, res, next) => {
       if (primaryAddress?.city) update.city = primaryAddress.city;
     }
     if (Array.isArray(req.body?.wishlist)) update.wishlist = req.body.wishlist;
+    if (['en', 'hi'].includes(req.body?.preferredLanguage)) update.preferredLanguage = req.body.preferredLanguage;
 
     let user = null;
     try {
       user = await User.findByIdAndUpdate(req.user._id, { $set: update }, { new: true })
-        .select('addresses wishlist')
+        .select('addresses wishlist preferredLanguage')
         .lean();
     } catch (dbError) {
       // Built-in accounts have nowhere to store this; treat as a no-op.
     }
     res.json({
       success: true,
-      data: { addresses: user?.addresses || [], wishlist: user?.wishlist || [] },
+      data: {
+        addresses: user?.addresses || [],
+        wishlist: user?.wishlist || [],
+        preferredLanguage: user?.preferredLanguage || 'en',
+      },
     });
   } catch (error) {
     next(error);

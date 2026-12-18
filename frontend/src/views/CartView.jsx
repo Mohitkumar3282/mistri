@@ -55,6 +55,7 @@ export const CartView = () => {
     addresses,
     user,
     addToast,
+    t,
   } = useStore();
 
   const [isCouponsOpen, setIsCouponsOpen] = useState(false);
@@ -162,7 +163,7 @@ export const CartView = () => {
               <ShoppingCart size={32} />
             </div>
             <h2 style={{ fontSize: '1.3rem', color: '#0F172A', marginBottom: '0.5rem', fontWeight: '800' }}>
-              Your cart is empty
+              {t('cart.empty')}
             </h2>
             <p style={{ color: '#64748B', fontSize: '0.88rem', marginBottom: '1.75rem', lineHeight: 1.5 }}>
               You haven't added any building materials or electrical supplies to your cart yet.
@@ -763,7 +764,7 @@ export const CartView = () => {
             onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.98)')}
             onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
           >
-            <span>Proceed to Checkout</span>
+            <span>{t('cart.checkout')}</span>
             <span style={{ fontSize: '1.1rem', fontWeight: '800' }}>›</span>
           </button>
         </div>

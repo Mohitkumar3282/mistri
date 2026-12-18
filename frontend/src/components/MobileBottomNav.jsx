@@ -3,7 +3,7 @@ import { Home, LayoutGrid, ClipboardList, User, Flame, Wrench } from 'lucide-rea
 import { useStore } from '../context/StoreContext';
 
 export const MobileBottomNav = () => {
-  const { currentView, navigateTo, orders, user, setIsQuotationOpen, openLoginModal } = useStore();
+  const { currentView, navigateTo, orders, user, setIsQuotationOpen, openLoginModal, t } = useStore();
 
   const activeOrdersCount = orders.filter((o) => o.statusCode !== 'delivered' && o.statusCode !== 'cancelled').length;
 
@@ -55,7 +55,7 @@ export const MobileBottomNav = () => {
       >
         <Home size={19} fill={isHomeActive ? '#FFE8DE' : 'none'} strokeWidth={isHomeActive ? 2.5 : 2} />
         <span style={{ fontSize: '0.6rem', fontWeight: isHomeActive ? '800' : '600', whiteSpace: 'nowrap' }}>
-          Home
+          {t('nav.home')}
         </span>
       </button>
 
@@ -79,11 +79,11 @@ export const MobileBottomNav = () => {
       >
         <LayoutGrid size={19} strokeWidth={isCategoriesActive ? 2.5 : 2} />
         <span style={{ fontSize: '0.6rem', fontWeight: isCategoriesActive ? '800' : '600', whiteSpace: 'nowrap' }}>
-          Categories
+          {t('nav.categories')}
         </span>
       </button>
 
-      {/* 3. Services Tab */}
+      {/* 3. Services Tab - raised circular FAB so it stands out from the other tabs */}
       <button
         onClick={() => navigateTo('services')}
         style={{
@@ -91,19 +91,36 @@ export const MobileBottomNav = () => {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: 'center',
-          gap: '2px',
+          justifyContent: 'flex-end',
+          gap: '3px',
           background: 'none',
           border: 'none',
           color: isServicesActive ? 'var(--primary-orange)' : 'var(--text-secondary)',
           cursor: 'pointer',
-          padding: '4px 0',
+          padding: 0,
           transition: 'var(--transition)',
         }}
       >
-        <Wrench size={19} strokeWidth={isServicesActive ? 2.5 : 2} />
+        <div
+          style={{
+            width: '52px',
+            height: '52px',
+            marginTop: '-26px',
+            borderRadius: '50%',
+            background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)',
+            border: '4px solid #FFFFFF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: isServicesActive ? '0 6px 16px rgba(5,150,105,0.5)' : '0 4px 12px rgba(5,150,105,0.35)',
+            transform: isServicesActive ? 'scale(1.04)' : 'scale(1)',
+            transition: 'var(--transition)',
+          }}
+        >
+          <Wrench size={22} color="#FFFFFF" strokeWidth={2.4} />
+        </div>
         <span style={{ fontSize: '0.6rem', fontWeight: isServicesActive ? '800' : '600', whiteSpace: 'nowrap' }}>
-          Services
+          {t('nav.services')}
         </span>
       </button>
 
@@ -152,7 +169,7 @@ export const MobileBottomNav = () => {
           )}
         </div>
         <span style={{ fontSize: '0.6rem', fontWeight: isOrdersActive ? '800' : '600', whiteSpace: 'nowrap' }}>
-          Orders
+          {t('nav.orders')}
         </span>
       </button>
 
@@ -176,7 +193,7 @@ export const MobileBottomNav = () => {
       >
         <User size={19} strokeWidth={isAccountActive ? 2.5 : 2} />
         <span style={{ fontSize: '0.6rem', fontWeight: isAccountActive ? '800' : '600', whiteSpace: 'nowrap' }}>
-          Account
+          {t('nav.account')}
         </span>
       </button>
 
@@ -206,10 +223,10 @@ export const MobileBottomNav = () => {
           title="Send Material Requirement on WhatsApp"
         >
           <span style={{ fontSize: '0.62rem', fontWeight: '900', letterSpacing: '0.04em' }}>
-            GET
+            {t('nav.getQuoteLine1')}
           </span>
           <span style={{ fontSize: '0.64rem', fontWeight: '900', letterSpacing: '0.04em', color: '#FEF08A' }}>
-            QUOTE
+            {t('nav.getQuoteLine2')}
           </span>
         </button>
       </div>

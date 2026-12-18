@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,13 +11,39 @@ import {
   Clock,
   AlertCircle,
   XCircle,
+  Gift,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getDeliverySchedule } from '../utils/deliverySchedule';
+import api from '../services/api';
 
 export const MyOrdersView = () => {
-  const { orders: storeOrders, navigateTo, user, adminUser, openLoginModal, siteSettings } = useStore();
+  const { orders: storeOrders, navigateTo, user, adminUser, openLoginModal, siteSettings, t, translateDynamic, language } = useStore();
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'active' | 'delivered' | 'cancelled'
+  const [itemNames, setItemNames] = useState({});
+  const [milestone, setMilestone] = useState(null);
+
+  // Purchase milestone gift progress ("spend ₹X, get a ₹Y gift") - admin-configured in
+  // the Admin panel. Loaded only for a signed-in shopper, and silently hidden if the
+  // admin hasn't enabled it or the request fails, so this never blocks the orders list.
+  useEffect(() => {
+    if (!user) { setMilestone(null); return; }
+    let cancelled = false;
+    api.getMilestoneProgress()
+      .then((res) => { if (!cancelled) setMilestone(res?.data || null); })
+      .catch(() => { if (!cancelled) setMilestone(null); });
+    return () => { cancelled = true; };
+  }, [user?.id, storeOrders.length]);
+
+  // Translate the product names shown inside each order card for display only -
+  // the original English item names stored on the order are never touched.
+  useEffect(() => {
+    const names = storeOrders.flatMap((o) => (o.items || []).map((i) => i.product?.name)).filter(Boolean);
+    if (!names.length) return;
+    translateDynamic(names).then(setItemNames);
+  }, [storeOrders, language]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dt = (text) => (text ? itemNames[text] || text : text);
 
   if (!user) {
     return (
@@ -37,17 +63,17 @@ export const MyOrdersView = () => {
             <Package size={32} />
           </div>
           <h2 style={{ fontSize: '1.4rem', color: 'var(--primary-navy)', marginBottom: '0.5rem', fontWeight: '800' }}>
-            Sign In to View Material Orders
+            {t('orders.signInTitle')}
           </h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.75rem' }}>
-            Track live transit status, truck dispatch GPS & download B2B tax invoices for your construction sites.
+            {t('orders.signInSubtitle')}
           </p>
           <button
             onClick={() => openLoginModal('login', () => navigateTo('orders'))}
             className="btn btn-primary btn-lg mobile-w-full"
             style={{ fontWeight: '800' }}
           >
-            Sign In / Register
+            {t('orders.signInButton')}
           </button>
         </div>
       </div>
@@ -96,7 +122,7 @@ export const MyOrdersView = () => {
           }}
         >
           <CheckCircle2 size={12} strokeWidth={2.5} />
-          DELIVERED
+          {t('orders.statusDelivered')}
         </span>
       );
     }
@@ -120,7 +146,7 @@ export const MyOrdersView = () => {
           }}
         >
           <Truck size={12} strokeWidth={2.5} />
-          OUT FOR DELIVERY
+          {t('orders.statusOutForDelivery')}
         </span>
       );
     }
@@ -144,7 +170,7 @@ export const MyOrdersView = () => {
           }}
         >
           <XCircle size={12} strokeWidth={2.5} />
-          CANCELLED
+          {t('orders.statusCancelled')}
         </span>
       );
     }
@@ -168,7 +194,7 @@ export const MyOrdersView = () => {
         }}
       >
         <Package size={12} strokeWidth={2.5} />
-        CONFIRMED
+        {t('orders.statusConfirmed')}
       </span>
     );
   };
@@ -228,7 +254,7 @@ export const MyOrdersView = () => {
                 letterSpacing: '-0.02em',
               }}
             >
-              My orders
+              {t('orders.title')}
             </h1>
             <p
               style={{
@@ -239,7 +265,7 @@ export const MyOrdersView = () => {
                 fontWeight: '500',
               }}
             >
-              {orders.length} orders · Track deliveries and view history
+              {orders.length} {t('orders.ordersWord')} · {t('orders.subtitleSuffix')}
             </p>
           </div>
         </div>
@@ -257,10 +283,10 @@ export const MyOrdersView = () => {
           }}
         >
           {[
-            { id: 'all', label: 'All', count: orders.length },
-            { id: 'active', label: 'Active', count: activeOrdersCount },
-            { id: 'delivered', label: 'Delivered', count: deliveredOrdersCount },
-            { id: 'cancelled', label: 'Cancelled', count: cancelledOrdersCount },
+            { id: 'all', label: t('orders.tabAll'), count: orders.length },
+            { id: 'active', label: t('orders.tabActive'), count: activeOrdersCount },
+            { id: 'delivered', label: t('orders.tabDelivered'), count: deliveredOrdersCount },
+            { id: 'cancelled', label: t('orders.tabCancelled'), count: cancelledOrdersCount },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -306,6 +332,69 @@ export const MyOrdersView = () => {
           })}
         </div>
 
+        {/* 2b. Purchase Milestone Gift Progress */}
+        {milestone?.enabled && (
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: '16px',
+              border: '1px solid #FDE68A',
+              background: 'linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 70%)',
+              padding: '16px',
+              marginBottom: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+              <div
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '10px',
+                  backgroundColor: '#FEF3C7',
+                  color: '#B45309',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Gift size={19} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '0.92rem', fontWeight: '800', color: '#0F172A' }}>
+                  {t('orders.milestoneTitle')}
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: '500' }}>
+                  {t('orders.milestoneSpentSoFar')} ₹{Math.round(milestone.totalSpend).toLocaleString('en-IN')}
+                </div>
+              </div>
+            </div>
+
+            {milestone.nextTier ? (
+              <>
+                <div style={{ height: '8px', borderRadius: '9999px', backgroundColor: '#FEF3C7', overflow: 'hidden', marginBottom: '8px' }}>
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${Math.min(100, (milestone.totalSpend / Math.max(1, Number(milestone.nextTier.thresholdAmount))) * 100)}%`,
+                      backgroundColor: '#D97706',
+                      borderRadius: '9999px',
+                      transition: 'width 0.4s ease',
+                    }}
+                  />
+                </div>
+                <p style={{ fontSize: '0.8rem', color: '#334155', fontWeight: '600', margin: 0 }}>
+                  {t('orders.milestoneRemainingPrefix')} ₹{Math.round(milestone.nextTier.remainingAmount).toLocaleString('en-IN')} {t('orders.milestoneRemainingMiddle')} ₹{Math.round(milestone.nextTier.giftAmount).toLocaleString('en-IN')} {t('orders.milestoneRemainingSuffix')}
+                </p>
+              </>
+            ) : (
+              <p style={{ fontSize: '0.84rem', color: '#B45309', fontWeight: '700', margin: 0 }}>
+                {t('orders.milestoneAllUnlocked')}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* 3. Orders List */}
         {filteredOrders.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -313,11 +402,12 @@ export const MyOrdersView = () => {
               const firstItem = order.items?.[0];
               const itemSummary =
                 order.items
-                  ?.map((i) => i.product?.name || 'Material Item')
-                  .join(' | ') || 'Material Item';
+                  ?.map((i) => dt(i.product?.name) || t('orders.materialItemFallback'))
+                  .join(' | ') || t('orders.materialItemFallback');
 
               const itemCount = order.items?.reduce((sum, i) => sum + (i.quantity || 1), 0) || 1;
               const paymentMode = order.paymentMode || 'online';
+              const paymentModeText = paymentMode === 'online' ? t('orders.paymentOnline') : paymentMode === 'cod' ? t('orders.paymentCod') : paymentMode;
               const orderDeliveryInfo = getDeliverySchedule(order, siteSettings);
               const formattedPrice = (
                 order.summary?.totalAmount ||
@@ -328,8 +418,8 @@ export const MyOrdersView = () => {
 
               const timestampText =
                 order.statusCode === 'delivered'
-                  ? `Delivered ${order.date} · ${order.time}`
-                  : `Placed ${order.date} · ${order.time}`;
+                  ? `${t('orders.deliveredPrefix')} ${order.date} · ${order.time}`
+                  : `${t('orders.placedPrefix')} ${order.date} · ${order.time}`;
 
               return (
                 <div
@@ -413,7 +503,7 @@ export const MyOrdersView = () => {
                             letterSpacing: '-0.01em',
                           }}
                         >
-                          Order #{order.id}
+                          {t('orders.orderNumberPrefix')}{order.id}
                         </span>
 
                         {renderStatusBadge(order)}
@@ -474,7 +564,7 @@ export const MyOrdersView = () => {
                           }}
                         >
                           <Truck size={11} />
-                          {orderDeliveryInfo.isAfter8PM ? 'NEXT DAY' : 'EXPRESS'}
+                          {orderDeliveryInfo.isAfter8PM ? t('orders.deliveryNextDay') : t('orders.deliveryExpress')}
                         </span>
 
                         <span
@@ -484,7 +574,7 @@ export const MyOrdersView = () => {
                             fontWeight: '700',
                           }}
                         >
-                          Delivery: {order.deliveryDate || orderDeliveryInfo.deliveryDate}
+                          {t('orders.deliveryLabel')}: {order.deliveryDate || orderDeliveryInfo.deliveryDate}
                         </span>
                       </div>
                     </div>
@@ -509,7 +599,7 @@ export const MyOrdersView = () => {
                       }}
                     >
                       {order.itemCountText ||
-                        `${itemCount} item${itemCount > 1 ? 's' : ''} · ${paymentMode}`}
+                        `${itemCount} ${itemCount > 1 ? t('orders.itemsWord') : t('orders.itemWord')} · ${paymentModeText}`}
                     </span>
 
                     <div
@@ -570,7 +660,7 @@ export const MyOrdersView = () => {
                 marginBottom: '6px',
               }}
             >
-              No {activeTab !== 'all' ? activeTab : ''} orders found
+              {t('orders.emptyTitlePrefix')} {activeTab !== 'all' ? t(`orders.tab${activeTab[0].toUpperCase()}${activeTab.slice(1)}`) : ''} {t('orders.emptyTitleSuffix')}
             </h3>
             <p
               style={{
@@ -580,7 +670,7 @@ export const MyOrdersView = () => {
                 margin: '0 auto 20px auto',
               }}
             >
-              You don't have any {activeTab !== 'all' ? activeTab : ''} orders in your account right now.
+              {t('orders.emptyHintPrefix')} {activeTab !== 'all' ? t(`orders.tab${activeTab[0].toUpperCase()}${activeTab.slice(1)}`) : ''} {t('orders.emptyHintSuffix')}
             </p>
             <button
               type="button"
@@ -596,7 +686,7 @@ export const MyOrdersView = () => {
                 cursor: 'pointer',
               }}
             >
-              Browse Materials
+              {t('orders.browseMaterials')}
             </button>
           </div>
         )}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ChevronLeft,
   Package,
@@ -23,7 +23,9 @@ import { printTaxInvoice } from '../utils/printInvoice';
 import { getDeliverySchedule } from '../utils/deliverySchedule';
 
 export const OrderDetailsView = () => {
-  const { viewParams, navigateTo, addToast, getOrderById, addToCart, siteSettings } = useStore();
+  const { viewParams, navigateTo, addToast, getOrderById, addToCart, siteSettings, translateDynamic, language } = useStore();
+  const [itemNames, setItemNames] = useState({});
+  const dt = (text) => (text ? itemNames[text] || text : text);
 
   const orderId =
     viewParams?.id ||
@@ -33,6 +35,14 @@ export const OrderDetailsView = () => {
 
   const order = getOrderById(orderId) || viewParams?.order || MOCK_ORDERS[0];
   const deliveryInfo = getDeliverySchedule(order, siteSettings);
+
+  // Translate the product names shown in the item list for display only - the
+  // original English item names stored on the order are never touched.
+  useEffect(() => {
+    const names = (order?.items || []).map((i) => i.product?.name).filter(Boolean);
+    if (!names.length) return;
+    translateDynamic(names).then(setItemNames);
+  }, [order, language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDownloadInvoice = () => {
     printTaxInvoice(order, siteSettings);
@@ -571,7 +581,7 @@ export const OrderDetailsView = () => {
                 >
                   <img
                     src={item.product?.image}
-                    alt={item.product?.name}
+                    alt={dt(item.product?.name)}
                     style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '6px' }}
                     onError={(e) => {
                       e.target.onerror = null;
@@ -604,7 +614,7 @@ export const OrderDetailsView = () => {
                       textOverflow: 'ellipsis',
                     }}
                   >
-                    {item.product?.name}
+                    {dt(item.product?.name)}
                   </div>
                   <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '2px' }}>
                     Qty: <strong>{item.quantity}</strong> • ₹{item.price?.toLocaleString()} each

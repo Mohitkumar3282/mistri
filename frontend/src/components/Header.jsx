@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import Logo from './Logo';
+import LanguageSwitcher from './LanguageSwitcher';
 import { Sliders } from 'lucide-react';
 
 export const Header = () => {
@@ -29,6 +30,7 @@ export const Header = () => {
     cartItemCount,
     cartSubtotal,
     wishlist,
+    t,
     currentCity,
     currentPincode,
     setIsLocationModalOpen,
@@ -42,7 +44,18 @@ export const Header = () => {
     getNotificationPermission,
     requestNotificationPermission,
     registerPushToken,
+    translateDynamic,
+    language,
   } = useStore();
+
+  // Translate admin-entered category names for display only (the original English
+  // `categories` data is never touched) - one batched call for the whole nav strip.
+  const [categoryNames, setCategoryNames] = useState({});
+  useEffect(() => {
+    const names = (categories || []).map((c) => c.name).filter(Boolean);
+    if (!names.length) return;
+    translateDynamic(names).then(setCategoryNames);
+  }, [categories, language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unreadNotifCount = (notifications || []).filter((n) => n.unread).length;
 
@@ -392,6 +405,11 @@ export const Header = () => {
               </button>
             )}
 
+            {/* Language Switcher */}
+            <div className="desktop-header-action-btn" style={{ display: 'flex', alignItems: 'center', padding: '4px 8px' }}>
+              <LanguageSwitcher />
+            </div>
+
             {/* Wishlist */}
             <button
               onClick={() => navigateTo('wishlist')}
@@ -433,7 +451,7 @@ export const Header = () => {
                   </span>
                 )}
               </div>
-              <span className="desktop-header-action-label" style={{ fontSize: '0.72rem', fontWeight: '600' }}>Wishlist</span>
+              <span className="desktop-header-action-label" style={{ fontSize: '0.72rem', fontWeight: '600' }}>{t('nav.wishlist')}</span>
             </button>
 
             {/* My Orders */}
@@ -453,7 +471,7 @@ export const Header = () => {
               }}
             >
               <Truck size={22} />
-              <span className="desktop-header-action-label" style={{ fontSize: '0.72rem', fontWeight: '600' }}>Orders</span>
+              <span className="desktop-header-action-label" style={{ fontSize: '0.72rem', fontWeight: '600' }}>{t('nav.orders')}</span>
             </button>
 
             {/* Shopping Cart Button with Live Counter & Total */}
@@ -577,7 +595,7 @@ export const Header = () => {
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
                         <User size={15} color="var(--primary-navy)" />
-                        <span>My Account Profile</span>
+                        <span>{t('account.profile')}</span>
                       </button>
 
                       <button
@@ -587,7 +605,7 @@ export const Header = () => {
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
                         <Truck size={15} color="var(--primary-orange)" />
-                        <span>My Material Orders</span>
+                        <span>{t('account.myOrders')}</span>
                       </button>
 
                       <button
@@ -597,7 +615,7 @@ export const Header = () => {
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
                         <Gift size={15} color="#E88916" />
-                        <span>Refer & Earn</span>
+                        <span>{t('account.myReferrals')}</span>
                       </button>
 
                       <button
@@ -607,7 +625,7 @@ export const Header = () => {
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
                         <MapPin size={15} color="#10B981" />
-                        <span>Site Delivery Addresses</span>
+                        <span>{t('account.myAddresses')}</span>
                       </button>
 
                       <div style={{ height: '1px', backgroundColor: 'var(--border-subtle)', margin: '4px 0' }} />
@@ -618,7 +636,7 @@ export const Header = () => {
                         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#FEF2F2'}
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
-                        <span>Sign Out</span>
+                        <span>{t('account.logout')}</span>
                       </button>
                     </div>
                   )}
@@ -645,7 +663,7 @@ export const Header = () => {
                   onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--primary-orange)'}
                 >
                   <User size={15} />
-                  <span>Login / Register</span>
+                  <span>{t('account.loginRegister')}</span>
                 </button>
               )}
             </div>
@@ -684,7 +702,7 @@ export const Header = () => {
             }}
           >
             <Layers size={16} />
-            <span>ALL CATEGORIES</span>
+            <span>{t('nav.allCategories')}</span>
           </button>
 
           {/* Services Button */}
@@ -705,7 +723,7 @@ export const Header = () => {
             }}
           >
             <Wrench size={15} />
-            <span>SERVICES</span>
+            <span>{t('nav.services').toUpperCase()}</span>
           </button>
 
           {/* Category Links - every active category, not just the first 10; the bar
@@ -735,7 +753,7 @@ export const Header = () => {
                   e.currentTarget.style.backgroundColor = 'transparent';
                 }}
               >
-                {cat.name}
+                {categoryNames[cat.name] || cat.name}
               </button>
             ))}
           </div>

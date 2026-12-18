@@ -5,9 +5,11 @@ import { CATEGORY_SECTIONS } from '../data/mockData';
 import { getOptimizedImageUrl } from '../services/cloudinaryService';
 
 export const CategoriesView = () => {
-  const { navigateTo, categorySections, categories } = useStore();
+  const { navigateTo, categorySections, categories, translateDynamic, language } = useStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
+  const [dynText, setDynText] = useState({});
+  const dt = (text) => (text ? dynText[text] || text : text);
 
   const searchKeywords = [
     'Fevicol',
@@ -78,6 +80,14 @@ export const CategoriesView = () => {
       categories: matchingCats,
     };
   }).filter((section) => section.categories && section.categories.length > 0);
+
+  // Translate section/category names for display only - the original English
+  // values on `categorySections`/`categories` are never touched.
+  useEffect(() => {
+    const names = filteredSections.flatMap((s) => [s.title, ...(s.categories || []).map((c) => c.name)]).filter(Boolean);
+    if (!names.length) return;
+    translateDynamic(names).then(setDynText);
+  }, [categorySections, categories, searchTerm, language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div
@@ -199,7 +209,7 @@ export const CategoriesView = () => {
                     paddingLeft: '2px',
                   }}
                 >
-                  {section.title}
+                  {dt(section.title)}
                 </h2>
 
                 {/* 4-Column Responsive Grid */}
@@ -286,9 +296,9 @@ export const CategoriesView = () => {
                           wordBreak: 'break-word',
                           maxWidth: '100%',
                         }}
-                        title={cat.name}
+                        title={dt(cat.name)}
                       >
-                        {cat.name}
+                        {dt(cat.name)}
                       </span>
                     </div>
                   ))}

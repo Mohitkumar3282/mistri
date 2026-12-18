@@ -25,6 +25,7 @@ export const LoginModal = () => {
         signup,
     navigateTo,
     usersList,
+    t,
   } = useStore();
 
   const [mode, setMode] = useState(loginModalMode || 'login'); // 'login' | 'register'
@@ -225,7 +226,7 @@ export const LoginModal = () => {
                 transition: 'all 0.15s ease',
               }}
             >
-              Sign In
+              {t('auth.signInTab')}
             </button>
             <button
               type="button"
@@ -248,7 +249,7 @@ export const LoginModal = () => {
                 transition: 'all 0.15s ease',
               }}
             >
-              Register Account
+              {t('auth.registerTab')}
             </button>
           </div>
         </div>
@@ -279,7 +280,7 @@ export const LoginModal = () => {
             <form onSubmit={handleSignInSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#0F172A', marginBottom: '0.35rem' }}>
-                  Mobile Number or Email
+                  {t('auth.identifierLabel')}
                 </label>
                 <div style={{ position: 'relative' }}>
                   <Mail
@@ -309,7 +310,7 @@ export const LoginModal = () => {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
                   <label style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
-                    Password
+                    {t('auth.passwordLabel')}
                   </label>
                   <button
                     type="button"
@@ -319,7 +320,7 @@ export const LoginModal = () => {
                     }}
                     style={{ background: 'none', border: 'none', color: '#F15A24', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
                   >
-                    Forgot Password?
+                    {t('auth.forgotPassword')}
                   </button>
                 </div>
                 <div style={{ position: 'relative' }}>
@@ -384,7 +385,7 @@ export const LoginModal = () => {
                   gap: '8px',
                 }}
               >
-                <span>{loading ? 'Authenticating...' : 'Sign In to MISTRI'}</span>
+                <span>{loading ? t('auth.authenticating') : t('auth.signInSubmit')}</span>
                 <ArrowRight size={16} />
               </button>
 
@@ -392,7 +393,7 @@ export const LoginModal = () => {
               <div style={{ textAlign: 'center', margin: '0.65rem 0 0.4rem 0', position: 'relative' }}>
                 <div style={{ borderTop: '1px solid #E2E8F0', position: 'absolute', top: '50%', left: 0, right: 0 }} />
                 <span style={{ position: 'relative', background: '#FFFFFF', padding: '0 8px', fontSize: '0.72rem', color: '#94A3B8', fontWeight: 600, textTransform: 'uppercase' }}>
-                  Or continue with
+                  {t('auth.orContinueWith')}
                 </span>
               </div>
 
@@ -424,7 +425,7 @@ export const LoginModal = () => {
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
                 </svg>
-                <span>Continue with Google</span>
+                <span>{t('auth.continueWithGoogle')}</span>
               </button>
 
             </form>
@@ -435,7 +436,7 @@ export const LoginModal = () => {
             <form onSubmit={handleSignUpSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#0F172A', marginBottom: '0.35rem' }}>
-                  Full Name *
+                  {t('auth.fullNameLabel')}
                 </label>
                 <div style={{ position: 'relative' }}>
                   <User
@@ -464,7 +465,7 @@ export const LoginModal = () => {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#0F172A', marginBottom: '0.35rem' }}>
-                  Mobile Number *
+                  {t('auth.phoneLabel')}
                 </label>
                 <div style={{ position: 'relative' }}>
                   <Phone
@@ -493,7 +494,7 @@ export const LoginModal = () => {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#0F172A', marginBottom: '0.35rem' }}>
-                  Email Address (Optional)
+                  {t('auth.emailOptionalLabel')}
                 </label>
                 <div style={{ position: 'relative' }}>
                   <Mail
@@ -522,7 +523,7 @@ export const LoginModal = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#0F172A', marginBottom: '0.25rem' }}>
-                    Password *
+                    {t('auth.passwordRequiredLabel')}
                   </label>
                   <input
                     type="password"
@@ -542,7 +543,7 @@ export const LoginModal = () => {
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#0F172A', marginBottom: '0.25rem' }}>
-                    Confirm Password *
+                    {t('auth.confirmPasswordLabel')}
                   </label>
                   <input
                     type="password"
@@ -583,7 +584,7 @@ export const LoginModal = () => {
                   gap: '8px',
                 }}
               >
-                <span>{loading ? 'Creating account...' : 'Create MISTRI Account'}</span>
+                <span>{loading ? t('auth.creatingAccount') : t('auth.registerSubmit')}</span>
                 <CheckCircle2 size={16} color="#10B981" />
               </button>
 

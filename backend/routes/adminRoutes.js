@@ -5,6 +5,7 @@ import { protect, authorize } from '../middlewares/authMiddleware.js';
 import { adminRouter } from './routeFactory.js';
 import { adminReferralData, saveReferralConfig, updateReferralUser, updateReferralStatus, updateWalletWithdrawal } from '../controllers/referralController.js';
 import { couponAnalytics } from '../controllers/couponController.js';
+import { adminGetMilestoneConfig, adminSaveMilestoneConfig } from '../controllers/milestoneController.js';
 
 const router = express.Router();
 
@@ -18,6 +19,8 @@ router.put('/referrals/config', saveReferralConfig);
 router.patch('/referrals/users/:id', updateReferralUser);
 router.patch('/referrals/:id/status', updateReferralStatus);
 router.patch('/wallet/withdrawals/:id', updateWalletWithdrawal);
+router.get('/milestones/config', adminGetMilestoneConfig);
+router.put('/milestones/config', adminSaveMilestoneConfig);
 router.get('/users', getUsers);
 router.post('/users', createUser);
 router.put('/users/:id', updateUser);

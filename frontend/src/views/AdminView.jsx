@@ -217,6 +217,17 @@ export default function AdminView() {
   };
   useEffect(() => { if (adminActiveTab === 'referrals') loadReferralAdmin(); }, [adminActiveTab]);
 
+  const [milestoneConfig, setMilestoneConfig] = useState(null);
+  const [milestoneLoading, setMilestoneLoading] = useState(false);
+  const [milestoneSaving, setMilestoneSaving] = useState(false);
+  const loadMilestoneConfig = async () => {
+    setMilestoneLoading(true);
+    try { const response = await api.getAdminMilestoneConfig(); setMilestoneConfig(response.data); }
+    catch (error) { addToast(error.message || 'Could not load purchase milestones', 'error'); }
+    finally { setMilestoneLoading(false); }
+  };
+  useEffect(() => { if (adminActiveTab === 'milestones') loadMilestoneConfig(); }, [adminActiveTab]);
+
   // Sidebar & View state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
@@ -820,6 +831,7 @@ export default function AdminView() {
       items: [
         { id: 'customers', label: 'Customers', icon: Users, badge: usersList.length },
         { id: 'referrals', label: 'Refer & Earn', icon: Gift },
+        { id: 'milestones', label: 'Purchase Milestones', icon: Award },
       ],
     },
     {
@@ -2784,6 +2796,7 @@ export default function AdminView() {
             {adminActiveTab === 'live-tracking' && renderLiveTrackingView()}
             {adminActiveTab === 'customers' && renderUsersView('Customers')}
             {adminActiveTab === 'referrals' && renderReferralManagementView()}
+            {adminActiveTab === 'milestones' && renderMilestonesView()}
             {adminActiveTab === 'coupons' && renderCouponsView()}
             {adminActiveTab === 'banners' && renderBannersView()}
             {adminActiveTab === 'bookings' && renderBookingsView()}
@@ -13719,6 +13732,88 @@ export default function AdminView() {
         <section style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 14, padding: 20 }}><h2 style={{ margin: '0 0 12px', fontSize: 18 }}>Referral reward status</h2><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginBottom: 12 }}><input value={referralSearch} onChange={(e) => setReferralSearch(e.target.value)} placeholder="Search name or referral code" style={adminInput}/><select value={referralStatusFilter} onChange={(e) => setReferralStatusFilter(e.target.value)} style={adminInput}>{['All','Pending','Eligible','Approved','Credited','Rejected','Reversed'].map((x)=><option key={x}>{x}</option>)}</select><select value={referralCategoryFilter} onChange={(e) => setReferralCategoryFilter(e.target.value)} style={adminInput}><option>All</option>{(config.categories || []).map((x)=><option key={x.name}>{x.name}</option>)}</select><input type="date" value={referralDateFrom} onChange={(e) => setReferralDateFrom(e.target.value)} style={adminInput}/><input type="date" value={referralDateTo} onChange={(e) => setReferralDateTo(e.target.value)} style={adminInput}/></div><div style={{ overflowX: 'auto' }}><table style={adminTable}><thead><tr>{['Referrer','New customer','Code','Order ID','Rewards','Status','Actions'].map((x)=><th key={x} style={adminTh}>{x}</th>)}</tr></thead><tbody>{filteredReferrals.map((r)=><tr key={r._id}><td style={adminTd}>{r.referrerName}</td><td style={adminTd}>{r.referredName}</td><td style={adminTd}>{r.referralCode}</td><td style={adminTd}>{r.qualifyingOrderId || '—'}</td><td style={adminTd}>₹{Number(r.referrerReward).toLocaleString('en-IN')} / ₹{Number(r.referredReward).toLocaleString('en-IN')}</td><td style={adminTd}>{r.status}</td><td style={adminTd}>{['Pending','Eligible'].includes(r.status) && <button onClick={async () => { await api.updateReferralStatus(r._id, 'Rejected'); loadReferralAdmin(); }} style={dangerButton}>Reject</button>}{r.status === 'Credited' && <button onClick={async () => { await api.updateReferralStatus(r._id, 'Reversed'); loadReferralAdmin(); }} style={dangerButton}>Reverse</button>}</td></tr>)}</tbody></table>{!filteredReferrals.length && <p style={{ color: '#64748B' }}>No referrals match these filters.</p>}</div></section>
       </>}
     </div>;
+  }
+
+  function renderMilestonesView() {
+    const config = milestoneConfig || { enabled: false, tiers: [] };
+    const setConfig = (key, value) => setMilestoneConfig((current) => ({ ...current, [key]: value }));
+    const updateTier = (index, key, value) => {
+      const tiers = [...(config.tiers || [])];
+      tiers[index] = { ...tiers[index], [key]: key === 'label' ? value : Number(value) };
+      setConfig('tiers', tiers);
+    };
+    const addTier = () => setConfig('tiers', [...(config.tiers || []), { id: `tier_${Date.now()}`, label: '', thresholdAmount: 0, giftAmount: 0 }]);
+    const removeTier = (index) => setConfig('tiers', (config.tiers || []).filter((_, i) => i !== index));
+    const saveConfig = async () => {
+      const tiers = config.tiers || [];
+      if (tiers.some((t) => !(Number(t.thresholdAmount) > 0))) return addToast('Every tier needs a purchase amount greater than 0', 'error');
+      setMilestoneSaving(true);
+      try {
+        const saved = await api.saveMilestoneConfig({ enabled: Boolean(config.enabled), tiers });
+        setMilestoneConfig(saved.data);
+        addToast('Purchase milestone settings saved', 'success');
+      } catch (e) {
+        addToast(e.message || 'Could not save settings', 'error');
+      } finally {
+        setMilestoneSaving(false);
+      }
+    };
+    const sortedTiers = [...(config.tiers || [])].sort((a, b) => Number(a.thresholdAmount) - Number(b.thresholdAmount));
+
+    return (
+      <div style={{ display: 'grid', gap: 18, color: '#0F172A' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 25, fontWeight: 850 }}>Purchase Milestones</h1>
+            <p style={{ color: '#64748B', margin: '6px 0 0' }}>
+              Reward loyal customers automatically: once a customer's total completed-order spend crosses a tier, their wallet is credited with that tier's gift - shown live in their order history.
+            </p>
+          </div>
+          <button onClick={loadMilestoneConfig} style={{ padding: '9px 13px', background: '#fff', border: '1px solid #CBD5E1', borderRadius: 9, cursor: 'pointer', display: 'flex', gap: 7, alignItems: 'center' }}>
+            <RefreshCw size={15} /> Refresh
+          </button>
+        </div>
+
+        {milestoneLoading ? (
+          <div style={{ padding: 55, textAlign: 'center', color: '#64748B' }}>Loading purchase milestone settings…</div>
+        ) : (
+          <section style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 14, padding: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h2 style={{ margin: 0, fontSize: 18 }}>Spend tiers</h2>
+              <label style={{ display: 'flex', gap: 9, alignItems: 'center', fontWeight: 700 }}>
+                <input type="checkbox" checked={Boolean(config.enabled)} onChange={(e) => setConfig('enabled', e.target.checked)} /> Program enabled
+              </label>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr auto', gap: 8, color: '#64748B', fontSize: 11, marginBottom: 6 }}>
+              <span>Label (shown to the customer)</span>
+              <span>Purchase amount required (₹)</span>
+              <span>Gift amount (₹)</span>
+              <span />
+            </div>
+            {sortedTiers.map((tier) => {
+              const index = (config.tiers || []).findIndex((t) => t.id === tier.id);
+              return (
+                <div key={tier.id} style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr auto', gap: 8, marginBottom: 8 }}>
+                  <input value={tier.label || ''} placeholder="e.g. Builder's Bonus" onChange={(e) => updateTier(index, 'label', e.target.value)} style={adminInput} />
+                  <input type="number" value={tier.thresholdAmount ?? 0} onChange={(e) => updateTier(index, 'thresholdAmount', e.target.value)} style={adminInput} />
+                  <input type="number" value={tier.giftAmount ?? 0} onChange={(e) => updateTier(index, 'giftAmount', e.target.value)} style={adminInput} />
+                  <button onClick={() => removeTier(index)} style={dangerButton}>Remove</button>
+                </div>
+              );
+            })}
+            {!sortedTiers.length && <p style={{ color: '#64748B', fontSize: 13 }}>No tiers configured yet - add one below, e.g. "Spend ₹50,000 → ₹2,500 gift".</p>}
+
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <button onClick={addTier} style={smallButton}>+ Add tier</button>
+              <button disabled={milestoneSaving} onClick={saveConfig} style={{ ...smallButton, background: '#0B2947', color: '#fff', borderColor: '#0B2947' }}>
+                {milestoneSaving ? 'Saving…' : 'Save milestone settings'}
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
+    );
   }
 
   function renderAdminUsersView() {

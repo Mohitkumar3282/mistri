@@ -133,6 +133,27 @@ body {
   touch-action: pan-x pan-y;
 }
 
+/* Hindi UI: swap in Devanagari-capable fonts and give longer translated labels a
+   touch more breathing room, without touching layout for the English default. */
+[data-lang="hi"] body,
+[data-lang="hi"] {
+  font-family: 'Noto Sans Devanagari', var(--font-family);
+}
+
+[data-lang="hi"] h1, [data-lang="hi"] h2, [data-lang="hi"] h3, [data-lang="hi"] h4, [data-lang="hi"] h5, [data-lang="hi"] h6 {
+  font-family: 'Noto Sans Devanagari', var(--font-heading);
+  letter-spacing: normal;
+}
+
+[data-lang="hi"] button, [data-lang="hi"] input, [data-lang="hi"] select, [data-lang="hi"] textarea {
+  font-family: 'Noto Sans Devanagari', inherit;
+}
+
+[data-lang="hi"] .qc-product-title,
+[data-lang="hi"] button span {
+  line-height: 1.35;
+}
+
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
   color: var(--text-primary);

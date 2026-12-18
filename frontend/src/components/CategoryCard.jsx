@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useStore } from '../context/StoreContext';
 import { getOptimizedImageUrl } from '../services/cloudinaryService';
 
@@ -489,7 +489,19 @@ const CategoryGraphic = ({ slug, name, category, image }) => {
  * - Bold dark title below the tile
  */
 export const CategoryCard = ({ category }) => {
-  const { navigateTo } = useStore();
+  const { navigateTo, translateDynamic, language } = useStore();
+  const [displayName, setDisplayName] = useState(category.name);
+
+  // Translate the admin-entered category name for display only - the original
+  // English value in `category.name` (and the DB) is never touched.
+  useEffect(() => {
+    let alive = true;
+    if (!category.name) return;
+    translateDynamic([category.name]).then((map) => {
+      if (alive) setDisplayName(map[category.name] || category.name);
+    });
+    return () => { alive = false; };
+  }, [category.name, language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div
@@ -568,7 +580,7 @@ export const CategoryCard = ({ category }) => {
             fontFamily: "'Plus Jakarta Sans', sans-serif",
           }}
         >
-          {category.name}
+          {displayName}
         </span>
       </div>
     </div>

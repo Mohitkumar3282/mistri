@@ -26,7 +26,7 @@ import {
 import { useStore } from '../context/StoreContext';
 
 export const ProfileView = () => {
-  const { user, adminUser, logout, navigateTo, addToast, addresses, orders, openLoginModal } = useStore();
+  const { user, adminUser, logout, navigateTo, addToast, addresses, orders, openLoginModal, t } = useStore();
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
@@ -76,45 +76,45 @@ export const ProfileView = () => {
       : []),
     {
       id: 'orders',
-      title: 'Order History',
+      title: t('profile.orderHistory'),
       icon: ClipboardList,
       onClick: () => (user ? navigateTo('orders') : openLoginModal('login', () => navigateTo('orders'))),
     },
-    ...(user ? [{ id: 'wallet', title: 'My Wallet', icon: Wallet, onClick: () => navigateTo('wallet') }] : []),
-    ...(user ? [{ id: 'referrals', title: 'Refer & Earn', icon: Gift, onClick: () => navigateTo('referrals') }] : []),
+    ...(user ? [{ id: 'wallet', title: t('account.myWallet'), icon: Wallet, onClick: () => navigateTo('wallet') }] : []),
+    ...(user ? [{ id: 'referrals', title: t('account.myReferrals'), icon: Gift, onClick: () => navigateTo('referrals') }] : []),
     {
       id: 'addresses',
-      title: 'My Site Addresses',
+      title: t('profile.myAddresses'),
       icon: MapPin,
       onClick: () => (user ? navigateTo('addresses') : openLoginModal('login', () => navigateTo('addresses'))),
     },
     {
       id: 'support',
-      title: 'MISTRI Support & FAQs',
+      title: t('profile.support'),
       icon: Headphones,
       onClick: () => navigateTo('help'),
     },
     {
       id: 'shipping',
-      title: 'Site Delivery & Freight Policy',
+      title: t('profile.shipping'),
       icon: Truck,
       onClick: () => setActivePolicyModal('shipping'),
     },
     {
       id: 'refund',
-      title: 'Material Return & Replacement Policy',
+      title: t('profile.refund'),
       icon: RotateCcw,
       onClick: () => setActivePolicyModal('refund'),
     },
     {
       id: 'privacy',
-      title: 'Privacy Policy',
+      title: t('profile.privacy'),
       icon: ShieldCheck,
       onClick: () => navigateTo('privacy'),
     },
     {
       id: 'terms',
-      title: 'Terms of Service',
+      title: t('profile.terms'),
       icon: FileText,
       onClick: () => navigateTo('terms'),
     },
@@ -122,14 +122,14 @@ export const ProfileView = () => {
       ? [
           {
             id: 'logout',
-            title: 'Log Out',
+            title: t('profile.logout'),
             icon: LogOut,
             isDanger: true,
             onClick: () => setIsLogoutModalOpen(true),
           },
           {
             id: 'delete',
-            title: 'Delete Account',
+            title: t('profile.deleteAccount'),
             icon: Trash2,
             isDanger: true,
             onClick: () => setIsDeleteModalOpen(true),
@@ -192,7 +192,7 @@ export const ProfileView = () => {
               lineHeight: '1.2',
             }}
           >
-            My Profile
+            {t('profile.title')}
           </h1>
         </div>
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Truck, Plus, Minus } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getProductOptions } from '../utils/pricing';
@@ -14,7 +14,19 @@ import { getOptimizedImageUrl } from '../services/cloudinaryService';
  * - Crisp Green Add / Options / Increment-Decrement Buttons
  */
 export const ProductCard = ({ product }) => {
-  const { navigateTo, addToCart, cart, updateCartQty, openOptionsModal } = useStore();
+  const { navigateTo, addToCart, cart, updateCartQty, openOptionsModal, t, translateDynamic, language } = useStore();
+  const [displayName, setDisplayName] = useState(product.name);
+
+  // Translate the admin-entered product name for display only - the original
+  // English value in `product.name` (and the DB) is never touched.
+  useEffect(() => {
+    let alive = true;
+    if (!product.name) return;
+    translateDynamic([product.name]).then((map) => {
+      if (alive) setDisplayName(map[product.name] || product.name);
+    });
+    return () => { alive = false; };
+  }, [product.name, language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cartItem = cart.find(
     (item) => item.product?.id === product.id || item.product?.slug === product.slug || item.id === product.id
@@ -82,7 +94,7 @@ export const ProductCard = ({ product }) => {
           {/* Top-Right Green Discount Badge */}
           {discountPercentage > 0 && (
             <div className="qc-product-discount-tag-right">
-              {discountPercentage}% OFF
+              {discountPercentage}% {t('common.offPercent')}
             </div>
           )}
 
@@ -105,9 +117,9 @@ export const ProductCard = ({ product }) => {
           {/* Product Name */}
           <h3
             className="qc-product-title"
-            title={product.name}
+            title={displayName}
           >
-            {product.name}
+            {displayName}
           </h3>
 
           {/* Price & MRP Row */}
@@ -133,7 +145,7 @@ export const ProductCard = ({ product }) => {
             onClick={handleAddClick}
             className="qc-options-btn"
           >
-            <span>{product.optionsLabel || `${product.optionsCount || 4} Options`}</span>
+            <span>{product.optionsLabel || `${product.optionsCount || 4} ${t('common.options')}`}</span>
           </button>
         ) : qtyInCart > 0 ? (
           /* Quantity Increment / Decrement Counter */
@@ -168,7 +180,7 @@ export const ProductCard = ({ product }) => {
             onClick={handleAddClick}
             className="qc-add-btn"
           >
-            <span>Add</span>
+            <span>{t('common.add')}</span>
           </button>
         )}
       </div>

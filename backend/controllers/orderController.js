@@ -7,6 +7,7 @@ import { confirmPayment, sandboxAllowed } from '../utils/razorpay.js';
 import { sendPushToOwner } from '../utils/push.js';
 import { nextSequence } from '../utils/counters.js';
 import { getReferralConfig, processCompletedOrder } from '../services/referrals.js';
+import { processMilestoneRewards } from '../services/milestones.js';
 import User from '../models/User.js';
 import { WalletTransaction } from '../models/Referral.js';
 import { consumeCouponUse, releaseCouponUse, reserveCouponUse, restoreCouponUsageForOrder } from '../services/coupons.js';
@@ -19,6 +20,7 @@ const handleOrderUpdate = async (order) => {
   const status = `${String(order.statusCode || '').toLowerCase()} ${String(order.status || '').toLowerCase()}`;
   if (status.includes('cancel')) await restoreCouponUsageForOrder(order);
   await processCompletedOrder(order);
+  await processMilestoneRewards(order);
 };
 const orderCrud = buildCrud(Order, { scopeToOwner: true, onCreate: notifyNewOrder, onUpdate: handleOrderUpdate });
 export default orderCrud;

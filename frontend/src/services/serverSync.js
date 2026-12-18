@@ -245,6 +245,26 @@ export const useServerSync = ({ collections, settings, account, session, onError
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Union by id: keeps every server record, plus any local-only record the server
+  // doesn't have yet (e.g. a shopper added a site address in the brief window between
+  // sign-in and this load finishing - before the fix here, that record was either
+  // silently never pushed, or outright overwritten in state once this resolved).
+  const mergeById = (serverItems, localItems) => {
+    const serverArr = Array.isArray(serverItems) ? serverItems : [];
+    const localArr = Array.isArray(localItems) ? localItems : [];
+    if (!serverArr.length) return localArr;
+    if (!localArr.length) return serverArr;
+    const byId = new Map(serverArr.map((item) => [item?.id, item]));
+    let addedLocalOnly = false;
+    localArr.forEach((item) => {
+      if (item?.id && !byId.has(item.id)) {
+        byId.set(item.id, item);
+        addedLocalOnly = true;
+      }
+    });
+    return addedLocalOnly ? Array.from(byId.values()) : serverArr;
+  };
+
   const loadAccount = useCallback(async () => {
     const gen = generation.current;
     accountSnapshot.current = null;
@@ -254,16 +274,29 @@ export const useServerSync = ({ collections, settings, account, session, onError
       if (gen !== generation.current) return;
       const server = res?.data || {};
       const local = latest.current.__account || {};
+      const serverAddresses = server.addresses || [];
+      const serverWishlist = server.wishlist || [];
       const next = {
-        // Keep this browser's list when the account has nothing stored yet.
-        addresses: server.addresses?.length ? server.addresses : local.addresses || [],
-        wishlist: server.wishlist?.length ? server.wishlist : local.wishlist || [],
+        addresses: mergeById(serverAddresses, local.addresses),
+        wishlist: mergeById(serverWishlist, local.wishlist),
       };
-      const serialized = stableStringify({ addresses: server.addresses || [], wishlist: server.wishlist || [] });
-      if (accountSnapshot.current !== serialized) {
-        accountSnapshot.current = serialized;
-        account[1].setAddresses(next.addresses);
-        account[1].setWishlist(next.wishlist);
+      // The snapshot must match what we are about to commit to state (next), not the
+      // raw server response - otherwise, whenever next pulled in a local-only record,
+      // setAddresses/setWishlist below is a no-op (same local array reference as
+      // before), so the push effect's dependency never changes again and that record
+      // is never sent to the server.
+      accountSnapshot.current = stableStringify(next);
+      account[1].setAddresses(next.addresses);
+      account[1].setWishlist(next.wishlist);
+      // mergeById returns the server array back unchanged (same reference) whenever
+      // there was nothing local-only to fold in, so a reference check is enough to tell
+      // whether `next` actually has data the server has never seen.
+      const hasLocalOnlyData = (next.addresses !== serverAddresses && next.addresses.length) || (next.wishlist !== serverWishlist && next.wishlist.length);
+      if (hasLocalOnlyData) {
+        api.saveAccountData(next).catch(() => {
+          // Let the regular push effect retry next time addresses/wishlist change.
+          accountSnapshot.current = null;
+        });
       }
     } catch (err) {
       accountSnapshot.current = null;
