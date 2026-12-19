@@ -73,7 +73,7 @@ npm install --production=false
 
 echo "Starting Backend with PM2..."
 pm2 delete mistri-backend 2>/dev/null || true
-pm2 start server.js --name mistri-backend
+pm2 start ecosystem.config.cjs
 pm2 save
 pm2 startup systemd -u root --hp /root || true
 
@@ -115,10 +115,18 @@ chmod -R 755 "$WEB_ROOT"
 # 5. Configure Nginx
 echo "🌐 Step 5: Configuring Nginx reverse proxy & static hosting..."
 cat << 'EOF' > /etc/nginx/sites-available/m-mistri.conf
+upstream mistri_api {
+    server 127.0.0.1:5000;
+    keepalive 64;
+}
+
 server {
     listen 80;
     listen [::]:80;
     server_name m-mistri.com www.m-mistri.com;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
 
     root /var/www/m-mistri;
     index index.html;
@@ -130,8 +138,9 @@ server {
 
     # Proxy API Requests to Backend (port 5000)
     location /api/ {
-        proxy_pass http://127.0.0.1:5000;
+        proxy_pass http://mistri_api;
         proxy_http_version 1.1;
+        proxy_set_header Connection "";
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

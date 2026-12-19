@@ -20,7 +20,9 @@ chmod -R 755 /var/www/m-mistri
 echo "⚙️ Updating Backend..."
 cd /root/mistri/backend
 npm install
-pm2 restart mistri-backend
+pm2 delete mistri-backend 2>/dev/null || true
+pm2 start ecosystem.config.cjs
+pm2 save
 
 echo "=========================================================="
 echo "✅ DEPLOYMENT FINISHED SUCCESSFULLY!"

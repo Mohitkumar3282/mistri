@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
+import compression from 'compression';
 import connectDB from './config/db.js';
 
 // Import Routes
@@ -37,6 +38,16 @@ import { notFound, errorHandler } from './middlewares/errorMiddleware.js';
 connectDB();
 
 const app = express();
+
+// Behind nginx: trust the first proxy so rate limiting sees real client IPs.
+app.set('trust proxy', 1);
+app.use(compression());
+
+// Public catalogue lists change rarely; let browsers/CDNs reuse them briefly.
+app.use(['/api/categories', '/api/services'], (req, res, next) => {
+  if (req.method === 'GET') res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+  next();
+});
 
 // Middlewares
 app.use(express.json({ limit: '20mb' }));
