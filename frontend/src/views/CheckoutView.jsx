@@ -17,6 +17,7 @@ import {
   X,
   Truck,
   Share2,
+  Percent,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import SlideToOrder from '../components/SlideToOrder';
@@ -40,6 +41,9 @@ export const CheckoutView = () => {
     appliedCoupon,
     applyCoupon,
     removeCoupon,
+    appliedPartnerCode,
+    applyPartnerCode,
+    removePartnerCode,
     discountAmount,
     cashbackAmount,
     cashbackNote,
@@ -72,6 +76,9 @@ export const CheckoutView = () => {
   const [isCouponsOpen, setIsCouponsOpen] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');
+  const [isPartnerCodeOpen, setIsPartnerCodeOpen] = useState(false);
+  const [partnerCodeInput, setPartnerCodeInput] = useState('');
+  const [partnerCodeError, setPartnerCodeError] = useState('');
 
   const handleShareCoupon = async (code) => {
     const message = `Use my Mistri coupon code ${code} on your next order.`;
@@ -188,6 +195,20 @@ export const CheckoutView = () => {
         setCouponError('');
         setCouponInput('');
         setIsCouponsOpen(false);
+      }
+    }
+  };
+
+  const handleApplyPartnerCode = async (e) => {
+    e.preventDefault();
+    if (partnerCodeInput.trim()) {
+      const res = await applyPartnerCode(partnerCodeInput.trim());
+      if (!res?.success) {
+        setPartnerCodeError(res?.message || 'Invalid partner code');
+      } else {
+        setPartnerCodeError('');
+        setPartnerCodeInput('');
+        setIsPartnerCodeOpen(false);
       }
     }
   };
@@ -1033,6 +1054,134 @@ export const CheckoutView = () => {
                             );
                           })}
                       </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 4b. Partner / Technician Code Card - pays the code's owner a wallet
+            commission on this order; never discounts what the customer pays. */}
+        <div
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: '14px',
+            border: '1px solid #E2E8F0',
+            padding: '14px 16px',
+            boxShadow: '0 1px 4px rgba(0,0,0,0.02)',
+          }}
+        >
+          <div
+            onClick={() => setIsPartnerCodeOpen(!isPartnerCodeOpen)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  backgroundColor: '#E0E7FF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#4338CA',
+                }}
+              >
+                <Percent size={16} />
+              </div>
+              <div>
+                <div style={{ fontWeight: '700', fontSize: '0.88rem', color: '#0F172A' }}>
+                  Partner / Technician Code
+                </div>
+                <div style={{ fontSize: '0.75rem', color: appliedPartnerCode ? '#15803D' : '#64748B', fontWeight: appliedPartnerCode ? '600' : '400' }}>
+                  {appliedPartnerCode ? `Applied: ${appliedPartnerCode.code}` : 'Were you referred by a Mistri partner?'}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748B' }}>
+              {appliedPartnerCode && (
+                <span style={{ fontSize: '0.72rem', backgroundColor: '#DCFCE7', color: '#15803D', fontWeight: '700', padding: '2px 8px', borderRadius: '4px' }}>
+                  APPLIED
+                </span>
+              )}
+              {isPartnerCodeOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </div>
+          </div>
+
+          {isPartnerCodeOpen && (
+            <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #F1F5F9' }} onClick={(e) => e.stopPropagation()}>
+              {appliedPartnerCode ? (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#EEF2FF', border: '1.5px dashed #A5B4FC', padding: '10px 14px', borderRadius: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <CheckCircle2 size={18} color="#4338CA" />
+                    <div>
+                      <div style={{ fontSize: '0.86rem', color: '#4338CA', fontWeight: '800' }}>
+                        '{appliedPartnerCode.code}' Applied!
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#3730A3' }}>
+                        {Number(appliedPartnerCode.minOrderValue) > 0
+                          ? `Valid on orders above ₹${Number(appliedPartnerCode.minOrderValue).toLocaleString('en-IN')}`
+                          : 'No minimum order'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={removePartnerCode}
+                    style={{ background: 'none', border: 'none', color: '#DC2626', fontWeight: '700', fontSize: '0.78rem', cursor: 'pointer', textDecoration: 'underline' }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <form onSubmit={handleApplyPartnerCode} style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="text"
+                      placeholder="ENTER PARTNER CODE"
+                      value={partnerCodeInput}
+                      onChange={(e) => setPartnerCodeInput(e.target.value)}
+                      style={{
+                        flex: 1,
+                        height: '38px',
+                        borderRadius: '8px',
+                        border: '1px solid #CBD5E1',
+                        padding: '0 12px',
+                        fontSize: '0.82rem',
+                        textTransform: 'uppercase',
+                        fontWeight: '700',
+                        letterSpacing: '0.5px',
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      style={{
+                        backgroundColor: '#0F172A',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '0 16px',
+                        fontSize: '0.82rem',
+                        fontWeight: '700',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Apply
+                    </button>
+                  </form>
+
+                  {partnerCodeError && (
+                    <div style={{ color: '#DC2626', fontSize: '0.74rem', fontWeight: '600' }}>
+                      {partnerCodeError}
                     </div>
                   )}
                 </div>

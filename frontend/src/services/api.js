@@ -101,6 +101,14 @@ export const api = {
   getAdminMilestoneConfig: () => request('/admin/milestones/config', { auth: 'admin', quiet: true }),
   saveMilestoneConfig: (data) => request('/admin/milestones/config', json('PUT', data, { auth: 'admin' })),
 
+  // Partner codes: an admin-issued code (e.g. given to a plumber) that pays the code's
+  // owner a wallet commission when someone else places a qualifying order with it
+  validatePartnerCode: (code) => request(withQuery('/partner-codes/validate', { code }), { auth: 'user', quiet: true }),
+  getAdminPartnerCodes: () => request('/admin/partner-codes', { auth: 'admin', quiet: true }),
+  createAdminPartnerCode: (data) => request('/admin/partner-codes', json('POST', data, { auth: 'admin' })),
+  updateAdminPartnerCode: (code, data) => request(`/admin/partner-codes/${encodeURIComponent(code)}`, json('PUT', data, { auth: 'admin' })),
+  deleteAdminPartnerCode: (code) => request(`/admin/partner-codes/${encodeURIComponent(code)}`, { method: 'DELETE', auth: 'admin' }),
+
   // Saved addresses, wishlist & language preference of the signed-in shopper
   getAccountData: () => request('/auth/account', { auth: 'user', quiet: true }),
   saveAccountData: (data) => request('/auth/account', json('PUT', data, { auth: 'user', quiet: true })),

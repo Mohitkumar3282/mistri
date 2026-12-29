@@ -21,6 +21,7 @@ import notificationsRoutes from './routes/notificationsRoutes.js';
 import referralRoutes from './routes/referralRoutes.js';
 import translateRoutes from './routes/translateRoutes.js';
 import milestoneRoutes from './routes/milestoneRoutes.js';
+import partnerCodeRoutes from './routes/partnerCodeRoutes.js';
 import {
   couponRoutes,
   settingsRoutes,
@@ -127,6 +128,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/translate', translateRoutes);
 app.use('/api/milestones', milestoneRoutes);
+app.use('/api/partner-codes', partnerCodeRoutes);
 
 // Error Handling Middlewares
 app.use(notFound);

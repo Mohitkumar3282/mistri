@@ -433,11 +433,12 @@ export const StoreProvider = ({ children }) => {
 
   // Language dictionaries (static UI strings) and dynamic (DB-content) translation cache
   const dictionaries = { en, hi };
-  // v2: bumped because the first version of the translate service's auto-detected
-  // source language occasionally misfired on short brand/abbreviation-heavy strings
-  // (e.g. "Ashirvad SWR Fittings") and cached them back unchanged - this discards
-  // those stale no-op entries so they get re-translated now that it's fixed.
-  const dynTranslationCacheRef = useRef(getStored('i18n_dyn_v2', {}));
+  // v3: bumped because earlier builds cached a failed /api/translate call's fallback
+  // (the original English text) as if it were a real translation, which then never
+  // retried - permanently stuck showing English for anyone who hit that failure once
+  // (e.g. while CORS/build misconfiguration was breaking the live translate endpoint).
+  // This discards those stale no-op entries so they get re-translated now that it's fixed.
+  const dynTranslationCacheRef = useRef(getStored('i18n_dyn_v3', {}));
   // Coalesces calls to translateDynamic that land within the same short window (many
   // product/category cards mounting at once) into a single batched /api/translate
   // request instead of one request per card.
@@ -482,11 +483,16 @@ export const StoreProvider = ({ children }) => {
     } catch (err) {
       // Translate endpoint unreachable - every miss falls back to its original text below.
     }
+    // Only persist real translations. A miss (API down, or this text absent from the
+    // response) must NOT be cached as its own English fallback - otherwise a single
+    // transient failure would poison the cache with a permanent no-op, hiding the text
+    // from ever being retried again instead of just showing English for this one render.
     misses.forEach((text) => {
-      const translated = translations[text] || text;
-      cache[`${language}::${text}`] = translated;
+      if (translations[text]) {
+        cache[`${language}::${text}`] = translations[text];
+      }
     });
-    setStored('i18n_dyn_v2', cache);
+    setStored('i18n_dyn_v3', cache);
     resolvers.forEach((resolve) => resolve());
   };
 
@@ -528,6 +534,7 @@ export const StoreProvider = ({ children }) => {
   const [cart, setCart] = useState(() => getStored('cart', []));
 
   const [appliedCoupon, setAppliedCoupon] = useState(() => getStored('applied_coupon', null));
+  const [appliedPartnerCode, setAppliedPartnerCode] = useState(() => getStored('applied_partner_code', null));
   const [isUnloadingSelected, setIsUnloadingSelected] = useState(false);
 
   // Wishlist State
@@ -678,6 +685,7 @@ export const StoreProvider = ({ children }) => {
   }, [notifications, user?.id]);
   useEffect(() => { setStored('cart', cart); }, [cart]);
   useEffect(() => { setStored('applied_coupon', appliedCoupon); }, [appliedCoupon]);
+  useEffect(() => { setStored('applied_partner_code', appliedPartnerCode); }, [appliedPartnerCode]);
   useEffect(() => { setStored('wishlist', wishlist); }, [wishlist]);
   useEffect(() => { setStored('products', products); }, [products]);
   useEffect(() => { setStored('categories', categories); }, [categories]);
@@ -1134,6 +1142,29 @@ export const StoreProvider = ({ children }) => {
     addToast('Coupon removed', 'info');
   };
 
+  // Partner code (e.g. shared by a plumber/electrician): pays the code's owner a wallet
+  // commission once a qualifying order using it is delivered - never a discount to the
+  // customer placing the order, so it never affects pricing shown at checkout.
+  const applyPartnerCode = async (code) => {
+    const cleanCode = String(code || '').trim().toUpperCase();
+    if (!cleanCode) return { success: false, message: 'Please enter a partner code' };
+    try {
+      const { data } = await api.validatePartnerCode(cleanCode);
+      setAppliedPartnerCode(data);
+      addToast(`Partner code ${data.code} applied`, 'success');
+      return { success: true, partnerCode: data };
+    } catch (error) {
+      const message = error.message || 'This partner code is invalid';
+      addToast(message, 'warning');
+      return { success: false, message };
+    }
+  };
+
+  const removePartnerCode = () => {
+    setAppliedPartnerCode(null);
+    addToast('Partner code removed', 'info');
+  };
+
   // Wishlist Operations
   const toggleWishlist = (product) => {
     setWishlist((prev) => {
@@ -1174,6 +1205,7 @@ export const StoreProvider = ({ children }) => {
         quantity: item.quantity,
       })),
       couponCode: appliedCoupon?.code || null,
+      partnerCode: appliedPartnerCode?.code || null,
       deliveryOption: orderData.deliveryOption || 'normal',
       paymentMethod,
       customerName: user?.name || siteAddress?.recipientName || '',
@@ -2752,6 +2784,9 @@ export const StoreProvider = ({ children }) => {
         appliedCoupon,
         applyCoupon,
         removeCoupon,
+        appliedPartnerCode,
+        applyPartnerCode,
+        removePartnerCode,
         discountAmount,
         cashbackAmount,
         cashbackNote,

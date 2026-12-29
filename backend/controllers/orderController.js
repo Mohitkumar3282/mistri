@@ -8,6 +8,7 @@ import { sendPushToOwner } from '../utils/push.js';
 import { nextSequence } from '../utils/counters.js';
 import { getReferralConfig, processCompletedOrder } from '../services/referrals.js';
 import { processMilestoneRewards } from '../services/milestones.js';
+import { lookupPartnerCodeForOrder, processPartnerCodeCommission } from '../services/partnerCodes.js';
 import User from '../models/User.js';
 import { WalletTransaction } from '../models/Referral.js';
 import { consumeCouponUse, releaseCouponUse, reserveCouponUse, restoreCouponUsageForOrder } from '../services/coupons.js';
@@ -21,6 +22,7 @@ const handleOrderUpdate = async (order) => {
   if (status.includes('cancel')) await restoreCouponUsageForOrder(order);
   await processCompletedOrder(order);
   await processMilestoneRewards(order);
+  await processPartnerCodeCommission(order);
 };
 const orderCrud = buildCrud(Order, { scopeToOwner: true, onCreate: notifyNewOrder, onUpdate: handleOrderUpdate });
 export default orderCrud;
@@ -168,6 +170,8 @@ export const placeOrder = async (req, res) => {
       }
     }
 
+    const partnerCodeSnapshot = body.partnerCode ? await lookupPartnerCodeForOrder({ code: body.partnerCode, customerId: userId }) : null;
+
     const id = await newOrderId();
     const now = new Date();
     let walletDebit = null;
@@ -220,6 +224,7 @@ export const placeOrder = async (req, res) => {
       itemCount: lines.reduce((acc, l) => acc + l.quantity, 0),
       couponCode: couponCode || null,
       ...(couponCode ? { couponOwnerUserId: couponOwnerUserId || reservedCoupons.map((item) => item.ownerUserId).filter(Boolean)[0] || null } : {}),
+      ...(partnerCodeSnapshot || {}),
       grandTotal: totals.grandTotal,
       total: totals.grandTotal,
       summary: {

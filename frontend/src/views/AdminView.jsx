@@ -228,6 +228,28 @@ export default function AdminView() {
   };
   useEffect(() => { if (adminActiveTab === 'milestones') loadMilestoneConfig(); }, [adminActiveTab]);
 
+  const [partnerCodes, setPartnerCodes] = useState([]);
+  const [partnerCodesLoading, setPartnerCodesLoading] = useState(false);
+  const [isPartnerCodeFormOpen, setIsPartnerCodeFormOpen] = useState(false);
+  const [partnerCodeForm, setPartnerCodeForm] = useState({ ownerUserId: '', commissionPercent: '', minOrderValue: '', note: '' });
+  const [partnerCodeOwnerSearch, setPartnerCodeOwnerSearch] = useState('');
+  const [partnerCodeSaving, setPartnerCodeSaving] = useState(false);
+  const [partnerCodeUsers, setPartnerCodeUsers] = useState([]);
+  const [partnerCodeUsersLoading, setPartnerCodeUsersLoading] = useState(false);
+  const loadPartnerCodes = async () => {
+    setPartnerCodesLoading(true);
+    try { const response = await api.getAdminPartnerCodes(); setPartnerCodes(response.data || []); }
+    catch (error) { addToast(error.message || 'Could not load partner codes', 'error'); }
+    finally { setPartnerCodesLoading(false); }
+  };
+  const loadPartnerCodeUsers = async () => {
+    setPartnerCodeUsersLoading(true);
+    try { const response = await api.getAdminUsers(); setPartnerCodeUsers(response.data || []); }
+    catch (error) { addToast(error.message || 'Could not load accounts', 'error'); }
+    finally { setPartnerCodeUsersLoading(false); }
+  };
+  useEffect(() => { if (adminActiveTab === 'partner-codes') { loadPartnerCodes(); loadPartnerCodeUsers(); } }, [adminActiveTab]);
+
   // Sidebar & View state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
@@ -832,6 +854,7 @@ export default function AdminView() {
         { id: 'customers', label: 'Customers', icon: Users, badge: usersList.length },
         { id: 'referrals', label: 'Refer & Earn', icon: Gift },
         { id: 'milestones', label: 'Purchase Milestones', icon: Award },
+        { id: 'partner-codes', label: 'Partner Codes', icon: Percent },
       ],
     },
     {
@@ -2797,6 +2820,7 @@ export default function AdminView() {
             {adminActiveTab === 'customers' && renderUsersView('Customers')}
             {adminActiveTab === 'referrals' && renderReferralManagementView()}
             {adminActiveTab === 'milestones' && renderMilestonesView()}
+            {adminActiveTab === 'partner-codes' && renderPartnerCodesView()}
             {adminActiveTab === 'coupons' && renderCouponsView()}
             {adminActiveTab === 'banners' && renderBannersView()}
             {adminActiveTab === 'bookings' && renderBookingsView()}
@@ -13810,6 +13834,187 @@ export default function AdminView() {
                 {milestoneSaving ? 'Saving…' : 'Save milestone settings'}
               </button>
             </div>
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  function renderPartnerCodesView() {
+    const openCreateForm = () => {
+      setPartnerCodeForm({ ownerUserId: '', commissionPercent: '', minOrderValue: '', note: '' });
+      setPartnerCodeOwnerSearch('');
+      setIsPartnerCodeFormOpen(true);
+    };
+
+    const handleCreatePartnerCode = async (e) => {
+      e.preventDefault();
+      if (!partnerCodeForm.ownerUserId) return addToast('Choose which account owns this code', 'error');
+      const percent = Number(partnerCodeForm.commissionPercent);
+      if (!(percent > 0) || percent > 100) return addToast('Commission must be a percentage between 0 and 100', 'error');
+      setPartnerCodeSaving(true);
+      try {
+        await api.createAdminPartnerCode({
+          ownerUserId: partnerCodeForm.ownerUserId,
+          commissionPercent: percent,
+          minOrderValue: Math.max(0, Number(partnerCodeForm.minOrderValue) || 0),
+          note: partnerCodeForm.note || '',
+        });
+        addToast('Partner code created', 'success');
+        setIsPartnerCodeFormOpen(false);
+        loadPartnerCodes();
+      } catch (e2) {
+        addToast(e2.message || 'Could not create partner code', 'error');
+      } finally {
+        setPartnerCodeSaving(false);
+      }
+    };
+
+    const toggleActive = async (code, isActive) => {
+      try {
+        await api.updateAdminPartnerCode(code, { isActive: !isActive });
+        setPartnerCodes((prev) => prev.map((c) => (c.code === code ? { ...c, isActive: !isActive } : c)));
+      } catch (e2) {
+        addToast(e2.message || 'Could not update partner code', 'error');
+      }
+    };
+
+    const handleDelete = async (code) => {
+      if (!window.confirm(`Delete partner code "${code}"? Commissions already paid are not reversed.`)) return;
+      try {
+        await api.deleteAdminPartnerCode(code);
+        setPartnerCodes((prev) => prev.filter((c) => c.code !== code));
+        addToast('Partner code deleted', 'info');
+      } catch (e2) {
+        addToast(e2.message || 'Could not delete partner code', 'error');
+      }
+    };
+
+    return (
+      <div style={{ display: 'grid', gap: 18, color: '#0F172A' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 25, fontWeight: 850 }}>Partner Codes</h1>
+            <p style={{ color: '#64748B', margin: '6px 0 0', maxWidth: 640 }}>
+              Give a code to a service partner (e.g. a plumber or electrician). When a customer they refer places a qualifying order with that code, the partner - not the customer - gets a percentage of the order credited straight to their wallet.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={loadPartnerCodes} style={{ padding: '9px 13px', background: '#fff', border: '1px solid #CBD5E1', borderRadius: 9, cursor: 'pointer', display: 'flex', gap: 7, alignItems: 'center' }}>
+              <RefreshCw size={15} /> Refresh
+            </button>
+            <button onClick={openCreateForm} style={{ ...smallButton, background: '#0B2947', color: '#fff', borderColor: '#0B2947' }}>
+              + Create partner code
+            </button>
+          </div>
+        </div>
+
+        {isPartnerCodeFormOpen && (
+          <section style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 14, padding: 20 }}>
+            <form onSubmit={handleCreatePartnerCode} style={{ display: 'grid', gap: 14, maxWidth: 520 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                  Service partner's account
+                </label>
+                <input
+                  type="search"
+                  placeholder="Search by name, mobile, or user ID"
+                  value={partnerCodeOwnerSearch}
+                  onChange={(e) => { setPartnerCodeOwnerSearch(e.target.value); setPartnerCodeForm((f) => ({ ...f, ownerUserId: '' })); }}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.88rem', marginBottom: '6px' }}
+                />
+                <select
+                  value={partnerCodeForm.ownerUserId}
+                  onChange={(e) => {
+                    const selected = partnerCodeUsers.find((u) => String(u._id || u.id) === e.target.value);
+                    setPartnerCodeForm((f) => ({ ...f, ownerUserId: e.target.value }));
+                    setPartnerCodeOwnerSearch(selected ? `${selected.name || 'Customer'} · ${selected.phone || selected.id}` : '');
+                  }}
+                  style={{ ...adminInput, width: '100%' }}
+                  disabled={partnerCodeUsersLoading}
+                >
+                  <option value="">{partnerCodeUsersLoading ? 'Loading accounts…' : 'Select an account'}</option>
+                  {partnerCodeUsers.filter((u) => {
+                    const search = partnerCodeOwnerSearch.trim().toLowerCase();
+                    return !search || [u.name, u.phone, u.id, u._id].some((v) => String(v || '').toLowerCase().includes(search));
+                  }).map((u) => <option key={u._id || u.id} value={u._id || u.id}>{u.name || 'Customer'} · {u.phone || u.id || u._id}</option>)}
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                    Commission (%)
+                  </label>
+                  <input type="number" min="0" max="100" step="0.5" placeholder="e.g. 5" value={partnerCodeForm.commissionPercent} onChange={(e) => setPartnerCodeForm((f) => ({ ...f, commissionPercent: e.target.value }))} style={{ ...adminInput, width: '100%' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                    Minimum order value (₹)
+                  </label>
+                  <input type="number" min="0" placeholder="e.g. 50000" value={partnerCodeForm.minOrderValue} onChange={(e) => setPartnerCodeForm((f) => ({ ...f, minOrderValue: e.target.value }))} style={{ ...adminInput, width: '100%' }} />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                  Note (internal, optional)
+                </label>
+                <input type="text" placeholder="e.g. Ramesh - Plumber, Indore" value={partnerCodeForm.note} onChange={(e) => setPartnerCodeForm((f) => ({ ...f, note: e.target.value }))} style={{ ...adminInput, width: '100%' }} />
+              </div>
+
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" disabled={partnerCodeSaving} style={{ ...smallButton, background: '#0B2947', color: '#fff', borderColor: '#0B2947' }}>
+                  {partnerCodeSaving ? 'Creating…' : 'Create code'}
+                </button>
+                <button type="button" onClick={() => setIsPartnerCodeFormOpen(false)} style={smallButton}>Cancel</button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {partnerCodesLoading ? (
+          <div style={{ padding: 55, textAlign: 'center', color: '#64748B' }}>Loading partner codes…</div>
+        ) : (
+          <section style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 14, padding: 20, overflowX: 'auto' }}>
+            {!partnerCodes.length ? (
+              <p style={{ color: '#64748B', fontSize: 13 }}>No partner codes yet - create one above and hand it to a service partner.</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', color: '#64748B', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    <th style={{ padding: '8px 6px' }}>Code</th>
+                    <th style={{ padding: '8px 6px' }}>Owner</th>
+                    <th style={{ padding: '8px 6px' }}>Commission</th>
+                    <th style={{ padding: '8px 6px' }}>Min. order</th>
+                    <th style={{ padding: '8px 6px' }}>Uses</th>
+                    <th style={{ padding: '8px 6px' }}>Total paid</th>
+                    <th style={{ padding: '8px 6px' }}>Status</th>
+                    <th style={{ padding: '8px 6px' }} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {partnerCodes.map((c) => (
+                    <tr key={c.code} style={{ borderTop: '1px solid #F1F5F9' }}>
+                      <td style={{ padding: '10px 6px', fontWeight: 800, letterSpacing: '0.5px' }}>{c.code}</td>
+                      <td style={{ padding: '10px 6px' }}>{c.ownerName || c.ownerUserId}</td>
+                      <td style={{ padding: '10px 6px' }}>{c.commissionPercent}%</td>
+                      <td style={{ padding: '10px 6px' }}>₹{Number(c.minOrderValue || 0).toLocaleString('en-IN')}</td>
+                      <td style={{ padding: '10px 6px' }}>{c.usageCount || 0}</td>
+                      <td style={{ padding: '10px 6px' }}>₹{Number(c.totalCommissionPaid || 0).toLocaleString('en-IN')}</td>
+                      <td style={{ padding: '10px 6px' }}>
+                        <button onClick={() => toggleActive(c.code, c.isActive !== false)} style={{ padding: '4px 10px', borderRadius: 999, border: 'none', fontWeight: 700, fontSize: 11, cursor: 'pointer', background: c.isActive !== false ? '#DCFCE7' : '#FEE2E2', color: c.isActive !== false ? '#15803D' : '#B91C1C' }}>
+                          {c.isActive !== false ? 'Active' : 'Inactive'}
+                        </button>
+                      </td>
+                      <td style={{ padding: '10px 6px' }}>
+                        <button onClick={() => handleDelete(c.code)} style={dangerButton}>Delete</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </section>
         )}
       </div>
